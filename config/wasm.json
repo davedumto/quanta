@@ -1,0 +1,8 @@
+{
+  "network": "testnet",
+  "wasm_hash": "99467d0d0c6cb348c8cba4c0d53155692b868badd9912d4288bf31cf1fcaa9bb",
+  "upload_tx": "cb8ab6620a44f23f8947de13ee8da71b605a8d79c6d95c9ad0539ee1d6521f9e",
+  "uploaded_at": "2026-12-14T11:04:23Z",
+  "wasm_size_bytes": 13078,
+  "note": "Upload is skipped when wasm_hash is already on-chain (content-addressed). Re-upload with: stellar contract upload --source <key> --network testnet --wasm target/wasm32v1-none/release/quanta_vault.wasm"
+}
