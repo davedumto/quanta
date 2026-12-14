@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ML-DSA-65 §10.1 gate</title>
+<style>
+  body { font-family: monospace; padding: 2rem; max-width: 800px; }
+  pre  { background: #f4f4f4; padding: 1rem; overflow-x: auto; }
+  .pass { color: green; font-weight: bold; }
+  .fail { color: red;   font-weight: bold; }
+  #status { font-size: 1.2rem; margin: 1rem 0; }
+</style>
+</head>
+<body>
+<h1>ML-DSA-65 §10.1 gate — browser measurement</h1>
+<p>
+  Open DevTools → Network → throttle to <strong>Fast 3G</strong> (laptop) or
+  <strong>Slow 3G</strong> (phone).<br>
+  For the phone profile also set Performance → CPU slowdown → <strong>4×</strong>.<br>
+  Hard-reload (Cmd+Shift+R / Ctrl+Shift+R) between each run to clear cache.
+</p>
+
+<div id="status">Running…</div>
+<pre id="out"></pre>
+
+<script type="module">
+  // t0: start of module request (network start)
+  const t0 = performance.now();
+
+  // §4 canonical payload: 139 bytes
+  const payload = new Uint8Array(139).fill(0x42);
+
+  // Import ml-dsa.js (triggers loading of all 8 bundle files)
+  const { ml_dsa65 } = await import('./ml-dsa.js');
+  const tLoaded = performance.now();
+
+  // Keygen
+  const kp = ml_dsa65.keygen();
+
+  // Sign
+  const tSignStart = performance.now();
+  const sig = ml_dsa65.sign(kp.secretKey, payload);
+  const tSignEnd = performance.now();
+
+  // Verify
+  const valid = ml_dsa65.verify(kp.publicKey, payload, sig);
+
+  const loadMs  = tLoaded - t0;
+  const signMs  = tSignEnd - tSignStart;
+  const totalMs = tSignEnd - t0;
+
+  const SIGN_LIMIT = 2000;
+
+  const signPass = signMs < SIGN_LIMIT;
+
+  const result = {
+    t0_ms:     t0,
+    load_ms:   loadMs,
+    sign_ms:   signMs,
+    total_ms:  totalMs,
+    sig_bytes: sig.length,
+    valid,
+    sign_pass: signPass,
+  };
+
+  const out = [
+    `load_ms   = ${loadMs.toFixed(6)}  (recorded; no pass/fail criterion)`,
+    `sign_ms   = ${signMs.toFixed(6)}  [limit: ${SIGN_LIMIT} ms → ${signPass ? 'PASS' : 'FAIL'}]`,
+    `total_ms  = ${totalMs.toFixed(6)}`,
+    `sig_bytes = ${sig.length}`,
+    `valid     = ${valid}`,
+    ``,
+    `OUTCOME: ${signPass ? 'PASS' : 'FAIL'}`,
+    ``,
+    `JSON: ${JSON.stringify(result)}`,
+  ].join('\n');
+
+  document.getElementById('out').textContent = out;
+  document.getElementById('status').textContent = signPass ? '✓ PASS' : '✗ FAIL';
+  document.getElementById('status').className = signPass ? 'pass' : 'fail';
+
+  console.log('[ml-dsa-gate]', JSON.stringify(result));
+</script>
+</body>
+</html>
