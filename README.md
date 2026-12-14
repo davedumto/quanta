@@ -1,0 +1,38 @@
+# QuantaVault
+
+Post-quantum custody policies for long-lived Stellar treasuries, built on Protocol 30 ("Bell") with CAP-0087 ML-DSA host functions.
+
+> ⚠️ Testnet only. Not audited. No real funds.
+
+The team began building locally on 13 December 2026 at about 18:30 WAT, before the submission window opened at 17:00 WAT on 14 December 2026. The git history begins on the date of the first commit, and earlier work is not in git.
+
+## Build
+
+```bash
+stellar contract build          # compiles contracts/quanta-vault to wasm
+```
+
+## Tests
+
+```bash
+make test
+# runs: cargo test -p quanta-vault
+#       node --test tools/keygen.test.mjs tools/sign.test.mjs tools/verify-passport.test.mjs
+```
+
+## Demo
+
+```bash
+make demo    # deploys to testnet, runs the full scenario, prints every tx hash
+```
+
+## Make targets
+
+| Target  | What it does |
+|---------|-------------|
+| `build` | Compile the vault contract |
+| `demo`  | Full end-to-end testnet run |
+| `test`  | Rust + JS test suites |
+| `upload`| Upload wasm to testnet and save hash to config/wasm.json |
+| `timing`| Re-run demo and emit per-step timing |
+| `clean` | Remove build artifacts |
