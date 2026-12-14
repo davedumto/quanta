@@ -799,10 +799,38 @@ console.log("\n--- Step 7: Agility step-up (ML-DSA-44 → ML-DSA-87) ---");
       "arm_deadline",
       "--t_s", deadlineTarget.toString(),
     );
-    if (armRes.status !== 0) {
-      row("7c", "arm_deadline (enter Strict mode)", `FAIL: ${armRes.stderr?.slice(0,120)}`, armRes.hash);
+    // Poll getTransaction for up to 30s before reporting outcome.
+    // No retry: if NOT_FOUND after 30s, record UNKNOWN and stop the run.
+    const armHash = armRes.hash;
+    if (!armHash) {
+      row("7c", "arm_deadline (enter Strict mode)", `FAIL: ${armRes.stderr?.slice(0,120)}`, null);
     } else {
-      row("7c", `arm_deadline t_s=${deadlineTarget} (ledger_close=${ledgerCloseS}+60+10; production: ≥7 days)`, "PASS", armRes.hash);
+      const POLL_INTERVAL_MS = 3000;
+      const POLL_LIMIT_MS = 30000;
+      const pollStart = Date.now();
+      let armOutcome = null;
+      while (Date.now() - pollStart < POLL_LIMIT_MS) {
+        await new Promise(r => setTimeout(r, POLL_INTERVAL_MS));
+        try {
+          const gt = await sdk_server.getTransaction(armHash);
+          if (gt.status === "SUCCESS") {
+            armOutcome = "PASS";
+            row("7c", `arm_deadline t_s=${deadlineTarget} (ledger_close=${ledgerCloseS}+60+15; production: ≧7 days)`, "PASS", armHash);
+            break;
+          } else if (gt.status === "FAILED") {
+            armOutcome = "FAILED";
+            row("7c", "arm_deadline (enter Strict mode)", `FAIL on-chain: ${gt.resultXdr ?? "no XDR"}`, armHash);
+            break;
+          }
+          // NOT_FOUND: continue polling
+        } catch (_) { /* continue */ }
+      }
+      if (armOutcome === null) {
+        console.log(`  step 7c UNKNOWN: arm tx not found after 30s. hash: ${armHash}`);
+        row("7c", "arm_deadline (enter Strict mode)", `UNKNOWN: tx not on chain after 30s — hash: ${armHash}`, armHash);
+        process.exit(1);
+      }
+      if (armOutcome === "PASS") {
       // Wait until past the deadline: (deadline - ledger_close) + 10s slack = ~80s
       const waitMs = Number(deadlineTarget - ledgerCloseS) * 1000 + 10_000;
       console.log(`  Waiting ${waitMs/1000}s for deadline to pass (deadline=${deadlineTarget})...`);
@@ -1075,7 +1103,7 @@ console.log("\n--- Step 7: Agility step-up (ML-DSA-44 → ML-DSA-87) ---");
       } else {
         row("10", "post-deadline ML-DSA spend", "SKIPPED (ML-DSA-65 slot not added)", null);
       }
-    }
+    }}
   }
 }
 
