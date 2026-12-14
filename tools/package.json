@@ -1,0 +1,15 @@
+{
+  "name": "quanta-tools",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tools/"
+  },
+  "dependencies": {
+    "@noble/ed25519": "^2.1.0",
+    "@noble/hashes": "^1.4.0",
+    "@noble/post-quantum": "^0.2.1",
+    "@stellar/stellar-sdk": "17.4.0"
+  }
+}
