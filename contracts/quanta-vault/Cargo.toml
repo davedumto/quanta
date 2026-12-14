@@ -1,0 +1,18 @@
+[package]
+name = "quanta-vault"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = { version = "30.0.0", features = [] }
+
+[dev-dependencies]
+soroban-sdk = { version = "30.0.0", features = ["testutils"] }
+ed25519-dalek = { version = "2.0.0", features = ["rand_core"] }
+ml-dsa = { version = "0.1.1", features = ["alloc"], default-features = false }
+serde_json = { version = "1", default-features = false, features = ["std"] }
+stellar-strkey = "=1.0.0"
