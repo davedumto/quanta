@@ -128,6 +128,7 @@ function PotPageInner() {
   useEffect(() => {
     setPot(loadPot(id));
     setActivity(loadActivity(id));
+    setApiDetails(null);
     setGuardianTxInput("");
     setOwnerSignedTx(null);
     setInviteLinkText(null);
@@ -136,7 +137,10 @@ function PotPageInner() {
   const refreshApiDetails = async (potId: string) => {
     try {
       const res = await fetch(`/api/pots/${potId}`);
-      if (!res.ok) return;
+      if (!res.ok) {
+        setApiDetails(null);
+        return;
+      }
       const data = await res.json();
       setApiDetails({ members: data.members ?? [], invites: data.invites ?? [], payments: data.payments ?? [] });
     } catch {
@@ -681,7 +685,7 @@ function PotPageInner() {
                 </dd>
               </div>
               {apiMembers
-                .filter((m) => m.public_key !== (state?.owner ?? pot?.parentPublicKey) && m.public_key !== state?.guardian && m.public_key !== joinedGuardian?.public_key)
+                .filter((m) => m.public_key !== (state?.owner ?? pot?.parentPublicKey) && m.public_key !== state?.guardian)
                 .map((m) => (
                   <div className="app-meta-row" key={m.public_key}>
                     <dt>{m.role === "guardian" ? "Guardian" : "Member"}</dt>

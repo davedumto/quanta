@@ -2,10 +2,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { savePot, loadPot, type StoredPot } from "@/lib/potStore";
 
-const { readPotStateMock, readKeySlotsMock, readTokenBalanceMock } = vi.hoisted(() => ({
+const { readPotStateMock, readKeySlotsMock, readTokenBalanceMock, navMock } = vi.hoisted(() => ({
   readPotStateMock: vi.fn(),
   readKeySlotsMock: vi.fn(),
   readTokenBalanceMock: vi.fn(),
+  navMock: { id: "CDLRDILGGVL36FONJNDI7YQVNSHT3KTGXHS2VFFZQAJR6LNSYYCLF4MT" },
 }));
 
 vi.mock("lottie-react", () => ({
@@ -33,7 +34,7 @@ vi.mock("../lib/readPot", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useParams: () => ({ id: "CDLRDILGGVL36FONJNDI7YQVNSHT3KTGXHS2VFFZQAJR6LNSYYCLF4MT" }),
+  useParams: () => ({ id: navMock.id }),
 }));
 
 import PotPage from "../app/app/pot/[id]/page";
@@ -80,6 +81,7 @@ const MISSING_KEYS = "Keys for this pot are not in this browser. Open this pot f
 
 describe("/app/pot/[id]", () => {
   beforeEach(() => {
+    navMock.id = POT_ID;
     readPotStateMock.mockReset();
     readKeySlotsMock.mockReset();
     readTokenBalanceMock.mockReset();
@@ -157,7 +159,7 @@ describe("/app/pot/[id]", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     // Members come from the shared index when available.
-    expect(await screen.findByText(/Ada/)).toBeTruthy();
+    expect((await screen.findAllByText(/Ada/)).length).toBeGreaterThan(0);
 
     // Creating an invite signs with the owner key and shows the one-time link.
     const writeText = vi.fn(async () => {});
@@ -199,5 +201,38 @@ describe("/app/pot/[id]", () => {
     expect(screen.getByText(/keys for this pot were removed from this browser\./i)).toBeTruthy();
     expect(screen.getByText(MISSING_KEYS)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add money" })).toBeNull();
+  });
+
+  it("does not carry the previous pot's members onto the next pot when navigating", async () => {
+    savePot(makeStored(POT_ID));
+    readPotStateMock.mockResolvedValue(POT);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes(POT_ID)) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              members: [
+                { public_key: "GD2PWXR6WKZJIFQ5SWOCP4SFDHTAEAK3THC7H75IY6MDEVCNVIOBNOV7", role: "guardian", display_name: "Ada", joined_at: "2026-12-15T12:00:00.000Z" },
+              ],
+              invites: [],
+              payments: [],
+            }),
+          } as any;
+        }
+        return { ok: false, status: 404, json: async () => ({ error: "Pot not found." }) } as any;
+      }),
+    );
+
+    const { rerender } = render(<PotPage />);
+    expect((await screen.findAllByText(/Ada/)).length).toBeGreaterThan(0);
+
+    navMock.id = OTHER_ID;
+    rerender(<PotPage />);
+
+    await waitFor(() => expect(screen.queryByText(/Ada/)).toBeNull());
+    vi.unstubAllGlobals();
   });
 });
