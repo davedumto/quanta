@@ -84,14 +84,29 @@ function authEntryAddress(entry: any): string | null {
   }
 }
 
+function entryMatchesSigner(entry: any, signer: Keypair, sourcePublicKey?: string): boolean {
+  if (authEntryAddress(entry) === signer.publicKey()) return true;
+  // The transaction source signs with source-account credentials, which
+  // carry no address of their own.
+  try {
+    const creds = typeof entry.credentials === "function" ? entry.credentials() : entry.credentials;
+    const credType = String(creds?.switch?.().name ?? creds?.type ?? "");
+    if (credType.toLowerCase().includes("sourceaccount")) {
+      return sourcePublicKey === signer.publicKey();
+    }
+  } catch {}
+  return false;
+}
+
 async function signedAuthEntries(
   entries: any[],
   signer: Keypair,
   validUntil: number,
+  sourcePublicKey?: string,
 ): Promise<any[]> {
   return Promise.all(
     entries.map(async (entry: any) => {
-      if (authEntryAddress(entry) === signer.publicKey()) {
+      if (entryMatchesSigner(entry, signer, sourcePublicKey)) {
         return authorizeEntry(entry, signer, validUntil, Networks.TESTNET);
       }
       return entry;
@@ -99,22 +114,6 @@ async function signedAuthEntries(
   );
 }
 
-function rebuildWithAuth(parsed: any, auth: any[]): any {
-  const op = parsed.operations[0];
-  const builder = new TransactionBuilder(new Account(parsed.source, parsed.sequence), {
-    fee: parsed.fee,
-    networkPassphrase: Networks.TESTNET,
-    timebounds: parsed.timeBounds,
-  });
-  builder.addOperation(
-    Operation.invokeHostFunction({
-      func: op.func,
-      auth,
-      ...(op.source !== undefined && { source: op.source }),
-    }),
-  );
-  return builder.build();
-}
 
 /**
  * Builds an unsigned add_key_slot transaction (source = the new guardian's
@@ -152,37 +151,77 @@ export async function buildAddKeySlotTx(params: {
   return assembled.toXDR();
 }
 
-/** Signs the auth entry belonging to `signer` in a parsed transaction. */
+/**
+ * Signs the auth entry belonging to `signer` (the pot owner) in a prepared
+ * add_key_slot transaction. The transaction is rebuilt from a fresh
+ * simulation — the same pattern pot creation uses — so the Soroban data
+ * and signed entry survive encoding. No envelope signature is added here.
+ */
 export async function signAuthEntryForSigner(txXdr: string, signer: Keypair): Promise<string> {
   const server = new rpc.Server(RPC_URL);
+  const parsed = TransactionBuilder.fromXDR(txXdr, Networks.TESTNET) as any;
+  const ic = parsed.operations[0].func.invokeContract();
+  const contractId = Address.fromScAddress(ic.contractAddress()).toString();
+  const fn = ic.functionName();
+  const args = ic.args();
+  const sourcePublicKey = String(parsed.source);
+  const account = await waitForAccount(server, sourcePublicKey);
+  const fresh = new TransactionBuilder(account, { fee: FEE, networkPassphrase: Networks.TESTNET })
+    .addOperation(Operation.invokeContractFunction({ contract: contractId, function: fn, args }))
+    .setTimeout(300)
+    .build();
+  const sim = await server.simulateTransaction(fresh);
+  if (rpc.Api.isSimulationError(sim)) {
+    throw new Error(`add_key_slot simulation error: ${(sim as any).error || "unknown error"}`);
+  }
+  if (!rpc.Api.isSimulationSuccess(sim)) throw new Error("add_key_slot simulation failed");
   const latest = await server.getLatestLedger();
   const validUntil = Number((latest as any).sequence ?? 0) + 100;
-  const parsed = TransactionBuilder.fromXDR(txXdr, Networks.TESTNET) as any;
-  const invokeArgs = parsed.operations[0].func.invokeContract();
-  const fromArgs = (typeof invokeArgs.auth === "function" ? invokeArgs.auth() : invokeArgs.auth) ?? [];
-  const fromOp = parsed.operations[0].auth ?? [];
-  const entries = fromArgs.length > 0 ? fromArgs : fromOp;
-  const signed = await signedAuthEntries(entries, signer, validUntil);
-  if (!signed.some((entry) => authEntryAddress(entry) === signer.publicKey())) {
-    const found = entries.map((entry: any) => authEntryAddress(entry) ?? "unknown").join(", ");
+  const entries = (sim as any).result?.auth ?? [];
+  const signed = await signedAuthEntries(entries, signer, validUntil, sourcePublicKey);
+  if (!signed.some((entry: any) => entryMatchesSigner(entry, signer, sourcePublicKey))) {
+    const found = entries.map((entry: any) => authEntryAddress(entry) ?? "source-account").join(", ");
     throw new Error(`No auth entry for this signer (${signer.publicKey()}) was found in the transaction. Entries found for: ${found || "none"}`);
   }
-  return rebuildWithAuth(parsed, signed).toXDR();
+  const resourceTx = rpc.assembleTransaction(fresh, sim).build();
+  const enrichedOp: any = resourceTx.operations[0];
+  const builder = rpc.assembleTransaction(fresh, sim);
+  builder.clearOperations();
+  builder.addOperation(
+    Operation.invokeHostFunction({
+      func: enrichedOp.func,
+      auth: signed,
+      ...(enrichedOp.source !== undefined && { source: enrichedOp.source }),
+    }),
+  );
+  return builder.build().toXDR();
 }
 
-/** Guardian signs their auth entry and the envelope, then submits. */
+/**
+ * Guardian signs and submits the owner-signed transaction. As the
+ * transaction source, the guardian authenticates with their envelope
+ * signature (source-account credentials need no separate entry
+ * signature); any address-credential entry for the guardian is signed
+ * in place first. The owner's signed entry is preserved untouched.
+ */
 export async function submitAddKeySlotAsGuardian(txXdr: string, guardian: Keypair): Promise<{ hash: string }> {
-  const withGuardianEntry = await signAuthEntryForSigner(txXdr, guardian);
-  const tx = TransactionBuilder.fromXDR(withGuardianEntry, Networks.TESTNET) as any;
-  tx.sign(guardian);
   const server = new rpc.Server(RPC_URL);
+  const tx = TransactionBuilder.fromXDR(txXdr, Networks.TESTNET) as any;
+  const op = tx.operations[0];
+  const entries = op.auth ?? [];
+  if (entries.some((entry: any) => authEntryAddress(entry) === guardian.publicKey())) {
+    const latest = await server.getLatestLedger();
+    const validUntil = Number((latest as any).sequence ?? 0) + 100;
+    op.auth = await signedAuthEntries(entries, guardian, validUntil, String(tx.source));
+  }
+  tx.sign(guardian);
   const sent = await server.sendTransaction(tx);
   if (sent.status === "ERROR") {
-    throw new Error(`add_key_slot send failed: ${(sent as any).errorResultXdr || "send error"}`);
+    throw new Error(`add_key_slot send failed: ${(sent as any).errorResultXdr || JSON.stringify(sent)}`);
   }
   const hash = String(sent.hash || "");
   if (!hash) throw new Error("add_key_slot send failed: no transaction hash returned");
-  await pollTransaction(hash);
+  try { await pollTransaction(hash); } catch (e) { throw new Error((e instanceof Error ? e.message : String(e)) + " (tx " + hash + ")"); }
   return { hash };
 }
 
