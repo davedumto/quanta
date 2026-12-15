@@ -19,8 +19,8 @@ export default function Home() {
               </a>
             ))}
           </nav>
-          <a className="btn btn-primary header-cta" href="#evidence">
-            View proof
+          <a className="btn btn-primary header-cta" href="/app">
+            Open the app
           </a>
         </div>
       </header>

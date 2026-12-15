@@ -14,8 +14,9 @@ describe("Landing page", () => {
     render(<Home />);
     expect(screen.getByRole("heading", { level: 1, name: /keys leak\./i })).toBeTruthy();
     expect(screen.getByText(/policies don't\./i)).toBeTruthy();
-    expect(screen.getByRole("link", { name: /see how it works/i })).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: /view proof/i }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: /open the pot app/i }).getAttribute("href")).toBe("/app");
+    expect(screen.getByRole("link", { name: /watch the demo/i }).getAttribute("href")).toBe("/demo");
+    expect(screen.getAllByRole("link", { name: /open the app/i }).length).toBeGreaterThan(0);
   });
 
   it("renders core sections", () => {

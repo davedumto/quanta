@@ -3,6 +3,8 @@ export const navItems = [
   { label: "How it works", href: "#how-it-works" },
   { label: "Features", href: "#features" },
   { label: "Evidence", href: "#evidence" },
+  { label: "Demo", href: "/demo" },
+  { label: "Open the app", href: "/app" },
 ] as const;
 
 export const hero = {
@@ -11,8 +13,8 @@ export const hero = {
   titleAccent: "Policies don't.",
   lead:
     "QuantaVault adds a custody policy layer to Stellar Protocol 30 post-quantum primitives. Daily operations stay capped. Large moves require hybrid Ed25519 and ML-DSA signatures. Every privileged change is guarded by timelocks, a guardian veto, and a public migration deadline.",
-  primaryCta: { label: "See how it works", href: "#how-it-works" },
-  secondaryCta: { label: "View on-chain evidence", href: "#evidence" },
+  primaryCta: { label: "Open the pot app", href: "/app" },
+  secondaryCta: { label: "Watch the demo", href: "/demo" },
   note: "Testnet only. Not audited. No real funds.",
 };
 
