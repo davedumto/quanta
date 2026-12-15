@@ -1,6 +1,9 @@
 "use client";
 
-import { Component, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Component, Suspense, useMemo, type ReactNode } from "react";
+import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
+
+export { usePrefersReducedMotion };
 import { Canvas } from "@react-three/fiber";
 import { Float, OrbitControls, useGLTF } from "@react-three/drei";
 
@@ -26,19 +29,6 @@ export function fillFraction(balance: bigint | null, monthlyLimit: bigint | null
 /** Which ambient motion the scene may run. Dragging always works. */
 export function sceneMotionSettings(reducedMotion: boolean) {
   return { autoRotate: !reducedMotion, float: !reducedMotion, drag: true };
-}
-
-export function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReduced(query.matches);
-    const onChange = (event: MediaQueryListEvent) => setReduced(event.matches);
-    query.addEventListener?.("change", onChange);
-    return () => query.removeEventListener?.("change", onChange);
-  }, []);
-  return reduced;
 }
 
 /** True when this browser can create a WebGL context. */

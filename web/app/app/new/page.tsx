@@ -1,13 +1,20 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
+import { MotionConfig, motion } from "motion/react";
 import { createPot, type CreatePotResult, type CreateProgress, type CreateStep } from "../../../lib/createPot";
 import { POT_KEYS_WARNING, appendActivity, hasPot, savePot } from "../../../lib/potStore";
 import { readCaps, type PotCaps } from "../../../lib/readPot";
 import { formatAmount, formatUnits, parseUnits, type TokenSymbol } from "../../../lib/amounts";
 import { REFERENCE_CONTRACT_ID, USDC_SAC, XLM_SAC, explorerTx } from "../../../lib/stellar";
 import { ShortIdWithCopy } from "../ui";
+import Tick from "../../../components/Tick";
+import { usePrefersReducedMotion } from "../../../components/usePrefersReducedMotion";
+
+// The 3D viewer (three.js) loads only here, on step 3 — never on step 1.
+const PotScene = dynamic(() => import("../../../components/PotScene"), { ssr: false });
 
 const TOKEN_SAC: Record<TokenSymbol, string> = { XLM: XLM_SAC, USDC: USDC_SAC };
 
@@ -59,6 +66,7 @@ export default function NewPotPage() {
   const [caps, setCaps] = useState<CapsState>({ status: "loading" });
   const [steps, setSteps] = useState<Record<CreateStep, StepState | undefined>>(EMPTY_STEPS);
   const [attempted, setAttempted] = useState(false);
+  const reducedMotion = usePrefersReducedMotion();
 
   const loadCaps = useCallback(async () => {
     setCaps({ status: "loading" });
@@ -406,30 +414,47 @@ export default function NewPotPage() {
                 <p className="muted">This creates real transactions on the test network, entirely from this browser.</p>
 
                 {(attempted || busy) && (
-                  <ul className="app-progress-lines" aria-label="Creation progress">
-                    {PROGRESS_LINES.map((line) => {
-                      const status = lineStatus(line);
-                      return (
-                        <li className="app-progress-line" key={line.key} data-testid={`progress-${line.key}`}>
-                          <strong>{line.label}</strong>
-                          <span>{status.text}</span>
-                          {status.text === "Done" && status.explorer && (
-                            <a className="scene-link" href={status.explorer} target="_blank" rel="noopener noreferrer">
-                              View on explorer
-                            </a>
-                          )}
-                          {line.key === "creating" && steps.trustline?.status === "done" && steps.trustline.explorer && (
-                            <span>
-                              USDC permission added{" "}
-                              <a className="scene-link" href={steps.trustline.explorer} target="_blank" rel="noopener noreferrer">
-                                View on explorer
-                              </a>
-                            </span>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  <MotionConfig reducedMotion="user">
+                    <div className="app-grid" style={{ marginTop: 14, alignItems: "start" }}>
+                      <ul className="app-progress-lines" aria-label="Creation progress" style={{ marginTop: 0 }}>
+                        {PROGRESS_LINES.map((line) => {
+                          const status = lineStatus(line);
+                          const failed = status.text.startsWith("Failed");
+                          return (
+                            <motion.li
+                              className="app-progress-line"
+                              key={line.key}
+                              data-testid={`progress-${line.key}`}
+                              animate={failed && !reducedMotion ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }}
+                              transition={{ duration: 0.4 }}
+                            >
+                              <strong>{line.label}</strong>
+                              {status.text === "Done" && <Tick />}
+                              <span>{status.text}</span>
+                              {status.text === "Done" && status.explorer && (
+                                <a className="scene-link" href={status.explorer} target="_blank" rel="noopener noreferrer">
+                                  View on explorer
+                                </a>
+                              )}
+                              {line.key === "creating" && steps.trustline?.status === "done" && steps.trustline.explorer && (
+                                <span>
+                                  USDC permission added{" "}
+                                  <a className="scene-link" href={steps.trustline.explorer} target="_blank" rel="noopener noreferrer">
+                                    View on explorer
+                                  </a>
+                                </span>
+                              )}
+                            </motion.li>
+                          );
+                        })}
+                      </ul>
+                      <PotScene
+                        name={name.trim() ? name.trim().slice(0, 60) : "Your pot"}
+                        balanceLabel={result ? formatAmount(BigInt(0), token) : "Being created"}
+                        fillFraction={result ? 0 : null}
+                      />
+                    </div>
+                  </MotionConfig>
                 )}
 
                 {error && (
