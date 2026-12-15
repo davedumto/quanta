@@ -34,3 +34,13 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Demo notes
+
+- For a payment over the per-payment limit, the guardian's ML-DSA
+  signature is now on the transaction itself, made with the guardian's
+  own key on the guardian's device. The owner's browser still holds
+  the owner's own keys, so outside this app flow the owner could
+  still spend without the guardian; the app flow cannot.
+- Demo keys are throwaway testnet keys held only in the browser that
+  created them. The database stores names, public keys and hashes.
