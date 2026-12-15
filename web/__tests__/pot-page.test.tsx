@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { savePot, loadPot, type StoredPot } from "@/lib/potStore";
+import { saveGuardianPot, savePot, loadPot, type StoredPot } from "@/lib/potStore";
 
 const { readPotStateMock, readKeySlotsMock, readTokenBalanceMock, navMock } = vi.hoisted(() => ({
   readPotStateMock: vi.fn(),
@@ -201,6 +201,89 @@ describe("/app/pot/[id]", () => {
     expect(screen.getByText(/keys for this pot were removed from this browser\./i)).toBeTruthy();
     expect(screen.getByText(MISSING_KEYS)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add money" })).toBeNull();
+  });
+
+  const VIEWER_GUARDIAN = "GD2PWXR6WKZJIFQ5SWOCP4SFDHTAEAK3THC7H75IY6MDEVCNVIOBNOV7";
+
+  function saveViewerRecord(role: "guardian" | "member") {
+    saveGuardianPot({
+      potId: POT_ID,
+      name: "School fees",
+      token: "XLM",
+      tokenSacId: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      ownerPublicKey: PARENT,
+      publicKey: VIEWER_GUARDIAN,
+      displayName: role === "guardian" ? "Grace" : "Musa",
+      role,
+      guardianEdSecret: "SAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      guardianMlDsaSecretHex: "cc".repeat(4032),
+      guardianMlDsaPublicKeyHex: "aa".repeat(1952),
+      slotId: 2,
+    });
+  }
+
+  function stubApiDetails(members: unknown[], pendingPayments: unknown[] = []) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/approve")) {
+          return { ok: true, status: 200, json: async () => ({ pending: { id: "pending-1", status: "approved" } }) } as unknown as Response;
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ members, invites: [], payments: [], pendingPayments }),
+        } as unknown as Response;
+      }),
+    );
+  }
+
+  it("guardian viewer sees read views and pending approvals, but no fund or pay actions", async () => {
+    saveViewerRecord("guardian");
+    readPotStateMock.mockResolvedValue(POT);
+    stubApiDetails(
+      [{ public_key: VIEWER_GUARDIAN, role: "guardian", display_name: "Grace", joined_at: "2026-12-15T12:00:00.000Z" }],
+      [
+        {
+          id: "pending-1",
+          amount_units: "150000000",
+          token: "XLM",
+          purpose: "Term fees",
+          requested_by: PARENT,
+          status: "pending",
+          approved_by: null,
+          tx_hash: null,
+          created_at: "2026-12-15T12:00:00.000Z",
+        },
+      ],
+    );
+
+    render(<PotPage />);
+
+    expect(await screen.findByText(/Payments waiting for approval/i)).toBeTruthy();
+    expect(screen.getByText(/15 XLM/)).toBeTruthy();
+    expect(screen.getByText(/Waiting for guardian approval/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add money" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pay school fees" })).toBeNull();
+    expect(screen.queryByText(MISSING_KEYS)).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("member viewer sees the Fund button and no spend or approve actions", async () => {
+    saveViewerRecord("member");
+    readPotStateMock.mockResolvedValue(POT);
+    stubApiDetails([
+      { public_key: VIEWER_GUARDIAN, role: "member", display_name: "Musa", joined_at: "2026-12-15T12:00:00.000Z" },
+    ]);
+
+    render(<PotPage />);
+
+    expect(await screen.findByRole("button", { name: "Add money" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Pay school fees" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.queryByText(MISSING_KEYS)).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it("does not carry the previous pot's members onto the next pot when navigating", async () => {

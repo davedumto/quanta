@@ -106,6 +106,7 @@ function InviteInner() {
           ownerPublicKey: preview.pot.owner_public_key,
           publicKey,
           displayName: name.trim(),
+          role: data.member?.role === "member" ? "member" : "guardian",
           guardianEdSecret: keys.ed25519.secret(),
           guardianMlDsaSecretHex: bytesToHex(keys.mlDsaSecretKey),
           guardianMlDsaPublicKeyHex: bytesToHex(keys.mlDsaPublicKey),

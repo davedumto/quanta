@@ -43,7 +43,7 @@ export type StoredPotSummary = {
   createdAt: string;
   token: TokenSymbol;
   name?: string;
-  role?: "owner" | "guardian";
+  role?: "owner" | "guardian" | "member";
 };
 
 /** A pot joined as guardian, with keys generated on the guardian's device. */
@@ -56,6 +56,7 @@ export type GuardianPotRecord = {
   /** The guardian's own Ed25519 public key on this device. */
   publicKey: string;
   displayName: string;
+  role?: "guardian" | "member";
   guardianEdSecret: string;
   guardianMlDsaSecretHex: string;
   guardianMlDsaPublicKeyHex: string;
@@ -103,7 +104,7 @@ export function listGuardianPots(): StoredPotSummary[] {
       createdAt: "",
       token: record.token,
       ...(record.name ? { name: record.name } : {}),
-      role: "guardian",
+      role: record.role ?? "guardian",
     });
   }
   return summaries;
@@ -257,6 +258,7 @@ export function listPots(): StoredPotSummary[] {
       createdAt: pot.createdAt,
       token: pot.token,
       ...(pot.name ? { name: pot.name } : {}),
+      role: "owner",
     });
   }
   const owned = summaries.sort((a, b) => b.createdAt.localeCompare(a.createdAt));

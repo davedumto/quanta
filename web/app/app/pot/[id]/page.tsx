@@ -2,14 +2,17 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { MotionConfig, AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
 import { readKeySlots, readPotState, readTokenBalance, type KeySlot, type PotState } from "../../../../lib/readPot";
 import {
   appendActivity,
   clearPot,
+  defaultSacForToken,
   loadActivity,
+  loadGuardianPot,
   loadPot,
+  type GuardianPotRecord,
   type PotActivity,
   type StoredPot,
 } from "../../../../lib/potStore";
@@ -25,7 +28,8 @@ import { CopyButton, ShortIdWithCopy, formatFriendlyDate, shortId } from "../../
 import { pollBalanceValue } from "../../../../lib/balanceRetry";
 import Tick from "../../../../components/Tick";
 import { usePrefersReducedMotion } from "../../../../components/usePrefersReducedMotion";
-import { inviteSigningMessage } from "../../../../lib/inviteMessage";
+import { approveSigningMessage, inviteSigningMessage, pendingSigningMessage } from "../../../../lib/inviteMessage";
+import { useVisiblePolling } from "../../../../lib/useVisiblePolling";
 import { setGuardianOnChain, signAuthEntryForSigner } from "../../../../lib/guardianKey";
 
 type ApiMember = { public_key: string; role: string; display_name: string; joined_at: string };
@@ -35,7 +39,11 @@ type ApiPayment = {
   funded_by_name: string | null; ledger: number; confirmed_at: string;
 };
 type ApiInvite = { role: string; created_at: string; expires_at: string; status: string };
-type ApiDetails = { members: ApiMember[]; invites: ApiInvite[]; payments: ApiPayment[] };
+type ApiPending = {
+  id: string; amount_units: string; token: TokenSymbol; purpose: string | null;
+  requested_by: string; status: string; approved_by: string | null; tx_hash: string | null; created_at: string;
+};
+type ApiDetails = { members: ApiMember[]; invites: ApiInvite[]; payments: ApiPayment[]; pendingPayments: ApiPending[] };
 
 function AnimatedBalance({ units, token, reduced }: { units: bigint | null; token: TokenSymbol | null; reduced: boolean }) {
   const motionValue = useMotionValue(0);
@@ -123,11 +131,23 @@ function PotPageInner() {
   const [guardianTxError, setGuardianTxError] = useState<string | null>(null);
   const [setGuardianBusy, setSetGuardianBusy] = useState(false);
   const [setGuardianResult, setSetGuardianResult] = useState<string | null>(null);
+  const [guardianRecord, setGuardianRecord] = useState<GuardianPotRecord | null>(null);
+  const [pendingNotice, setPendingNotice] = useState<string | null>(null);
+  const [pendingBusyId, setPendingBusyId] = useState<string | null>(null);
+  const [updatedText, setUpdatedText] = useState<string | null>(null);
+  const prevBalanceRef = useRef<bigint | null>(null);
+  const prevPaymentsCountRef = useRef<number | null>(null);
+  const lastChangeAtRef = useRef<number | null>(null);
 
   useEffect(() => {
     setPot(loadPot(id));
+    setGuardianRecord(loadGuardianPot(id));
     setActivity(loadActivity(id));
     setApiDetails(null);
+    setUpdatedText(null);
+    prevBalanceRef.current = null;
+    prevPaymentsCountRef.current = null;
+    lastChangeAtRef.current = null;
     setGuardianTxInput("");
     setOwnerSignedTx(null);
     setInviteLinkText(null);
@@ -141,11 +161,31 @@ function PotPageInner() {
         return;
       }
       const data = await res.json();
-      setApiDetails({ members: data.members ?? [], invites: data.invites ?? [], payments: data.payments ?? [] });
+      const payments: ApiPayment[] = data.payments ?? [];
+      if (prevPaymentsCountRef.current !== null && payments.length !== prevPaymentsCountRef.current) {
+        markUpdated();
+      }
+      prevPaymentsCountRef.current = payments.length;
+      setApiDetails({ members: data.members ?? [], invites: data.invites ?? [], payments, pendingPayments: data.pendingPayments ?? [] });
     } catch {
       // The shared index is optional locally; chain reads still work.
     }
   };
+
+  const markUpdated = () => {
+    lastChangeAtRef.current = Date.now();
+    setUpdatedText("Updated just now");
+  };
+
+  // Keep the "Updated …" label honest as time passes.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const at = lastChangeAtRef.current;
+      if (at === null) return;
+      setUpdatedText(Date.now() - at < 20000 ? "Updated just now" : `Updated ${formatFriendlyDate(new Date(at).toISOString())}`);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -160,7 +200,9 @@ function PotPageInner() {
         }
         const data = await res.json();
         if (!cancelled) {
-          setApiDetails({ members: data.members ?? [], invites: data.invites ?? [], payments: data.payments ?? [] });
+          const payments: ApiPayment[] = data.payments ?? [];
+          prevPaymentsCountRef.current = payments.length;
+          setApiDetails({ members: data.members ?? [], invites: data.invites ?? [], payments, pendingPayments: data.pendingPayments ?? [] });
         }
       } catch {
         // The shared index is optional locally; chain reads still work.
@@ -197,10 +239,13 @@ function PotPageInner() {
     };
   }, [id]);
 
-  const refreshBalance = async (record: StoredPot | null) => {
+  const refreshBalance = async (record: { contractId: string; tokenSacId: string } | null) => {
     if (!record) return;
     try {
-      setBalance(await readTokenBalance(record.contractId, record.tokenSacId));
+      const value = await readTokenBalance(record.contractId, record.tokenSacId);
+      if (prevBalanceRef.current !== null && value !== prevBalanceRef.current) markUpdated();
+      prevBalanceRef.current = value;
+      setBalance(value);
     } catch {
       // Keep the last known balance; the action result still reports its own read.
     }
@@ -208,7 +253,7 @@ function PotPageInner() {
 
   // After a confirmed payment, re-read until the balance matches the value
   // expected from that transaction, so a stale figure is never final.
-  const refreshBalanceWithRetry = async (record: StoredPot, expected: bigint | null) => {
+  const refreshBalanceWithRetry = async (record: { contractId: string; tokenSacId: string }, expected: bigint | null) => {
     setBalanceUpdating(true);
     try {
       const value = await pollBalanceValue(
@@ -226,10 +271,40 @@ function PotPageInner() {
 
   useEffect(() => {
     if (pot) void refreshBalance(pot);
+    else if (guardianRecord)
+      void refreshBalance({ contractId: id, tokenSacId: guardianRecord.tokenSacId || defaultSacForToken(guardianRecord.token) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pot?.contractId]);
+  }, [pot?.contractId, guardianRecord?.potId]);
 
-  const token: TokenSymbol | null = pot?.token ?? null;
+  const token: TokenSymbol | null = pot?.token ?? guardianRecord?.token ?? null;
+  const viewerPublicKey = pot?.parentPublicKey ?? guardianRecord?.publicKey ?? null;
+  const apiMemberForViewer = viewerPublicKey
+    ? (apiDetails?.members ?? []).find((m) => m.public_key === viewerPublicKey)
+    : undefined;
+  const viewerRole: "owner" | "guardian" | "member" | null =
+    apiMemberForViewer?.role === "owner" || apiMemberForViewer?.role === "guardian" || apiMemberForViewer?.role === "member"
+      ? (apiMemberForViewer.role as "owner" | "guardian" | "member")
+      : pot
+        ? "owner"
+        : guardianRecord
+          ? (guardianRecord.role ?? "guardian")
+          : null;
+  const isOwnerViewer = viewerRole === "owner";
+  const isGuardianViewer = viewerRole === "guardian";
+  const isMemberViewer = viewerRole === "member";
+  const canFund = isOwnerViewer || isMemberViewer;
+  const fundSecret = pot?.parentSecret ?? guardianRecord?.guardianEdSecret ?? null;
+  const fundSacId = pot?.tokenSacId ?? (guardianRecord ? guardianRecord.tokenSacId || defaultSacForToken(guardianRecord.token) : "");
+
+  // Live updates: poll the index and on-chain state every 12 seconds while
+  // this tab is visible (useVisiblePolling pauses when hidden).
+  useVisiblePolling(() => {
+    void refreshApiDetails(id);
+    void refreshState();
+    if (pot) void refreshBalance(pot);
+    else if (guardianRecord)
+      void refreshBalance({ contractId: id, tokenSacId: guardianRecord.tokenSacId || defaultSacForToken(guardianRecord.token) });
+  }, 12000, !!id);
   const busy = fundBusy || payBusy;
 
   const refreshState = async () => {
@@ -262,11 +337,11 @@ function PotPageInner() {
   };
 
   const recordActivity = (label: string, amount: bigint, result: ActionResult) => {
-    if (result.status !== "SUCCESS" || !result.hash || !result.explorer || !pot) return;
+    if (result.status !== "SUCCESS" || !result.hash || !result.explorer || !token) return;
     const next = appendActivity(id, {
       label,
       amountUnits: amount.toString(),
-      token: pot.token,
+      token,
       hash: result.hash,
       explorer: result.explorer,
       at: new Date().toISOString(),
@@ -274,13 +349,13 @@ function PotPageInner() {
     setActivity(next);
   };
 
-  const reportPayment = async (kind: "fund" | "spend", result: ActionResult, amount: bigint, purpose: string | null) => {
+  const reportPayment = async (kind: "fund" | "spend", result: ActionResult, amount: bigint, purpose: string | null, fundedByName?: string | null) => {
     if (!result.hash) return;
     try {
       await fetch("/api/payments", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ txHash: result.hash, potId: id, kind, purpose }),
+        body: JSON.stringify({ txHash: result.hash, potId: id, kind, purpose, fundedByName: fundedByName ?? null }),
       });
     } catch {
       // Local activity still records the payment in this browser.
@@ -289,7 +364,7 @@ function PotPageInner() {
     void amount;
   };
 
-  const createGuardianInvite = async () => {
+  const createGuardianInvite = async (role: "guardian" | "member" = "guardian") => {
     if (!pot || pot.contractId !== id) return;
     setInviteBusy(true);
     setInviteError(null);
@@ -305,7 +380,7 @@ function PotPageInner() {
       const res = await fetch("/api/invites", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ potId: id, nonce, timestamp, signature, role: "guardian" }),
+        body: JSON.stringify({ potId: id, nonce, timestamp, signature, role }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Invite could not be created.");
@@ -359,36 +434,129 @@ function PotPageInner() {
     }
   };
 
-  const onFund = async () => {
+  const createPendingApproval = async (amount: bigint) => {
     if (!pot || pot.contractId !== id) return;
+    try {
+      const { Keypair } = await import("@stellar/stellar-sdk");
+      const owner = Keypair.fromSecret(pot.parentSecret);
+      const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+      const timestamp = Date.now();
+      const message = Buffer.from(pendingSigningMessage(id, amount.toString(), nonce, timestamp), "utf8");
+      const signature = Buffer.from(Array.from(owner.sign(message as never))).toString("base64");
+      const res = await fetch("/api/pending-payments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ potId: id, amountUnits: amount.toString(), purpose: payPurpose.trim() || null, nonce, timestamp, signature }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not send this for approval.");
+      setPendingNotice("Sent to your guardian for approval. Nothing has been paid yet.");
+      setPanel(null);
+      void refreshApiDetails(id);
+    } catch (e) {
+      setPanelError(e instanceof Error ? e.message : "Could not send this for approval.");
+    }
+  };
+
+  const approvePending = async (pending: ApiPending) => {
+    if (!guardianRecord) return;
+    setPendingBusyId(pending.id);
+    try {
+      const { Keypair } = await import("@stellar/stellar-sdk");
+      const guardian = Keypair.fromSecret(guardianRecord.guardianEdSecret);
+      const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+      const timestamp = Date.now();
+      const message = Buffer.from(approveSigningMessage(pending.id, nonce, timestamp), "utf8");
+      const signature = Buffer.from(Array.from(guardian.sign(message as never))).toString("base64");
+      const res = await fetch(`/api/pots/${id}/pending/${pending.id}/approve`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ approverPublicKey: guardianRecord.publicKey, nonce, timestamp, signature }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Approval failed.");
+      void refreshApiDetails(id);
+    } catch (e) {
+      setPendingNotice(e instanceof Error ? e.message : "Approval failed.");
+    } finally {
+      setPendingBusyId(null);
+    }
+  };
+
+  const executePendingSpend = async (pending: ApiPending) => {
+    if (!pot || pot.contractId !== id) return;
+    setPendingBusyId(pending.id);
+    setPayResult(null);
+    try {
+      const amount = BigInt(pending.amount_units);
+      const result = await paySchoolFees({
+        contractId: id,
+        parentSecret: pot.parentSecret,
+        opsEdSecret: pot.opsEdSecret,
+        guardianMlDsaSecretHex: pot.guardianMlDsaSecretHex,
+        mlSlotId: pot.mlSlotId,
+        token: pot.token,
+        tokenSacId: pot.tokenSacId,
+        amountUnits: amount,
+      });
+      setPayResult(result);
+      if (result.status === "SUCCESS" && result.hash) {
+        await reportPayment("spend", result, amount, pending.purpose);
+        await fetch(`/api/pots/${id}/pending/${pending.id}/execute`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ txHash: result.hash }),
+        }).catch(() => {});
+        recordActivity("Paid school fees", amount, result);
+        await refreshState();
+        await refreshApiDetails(id);
+      }
+    } finally {
+      setPendingBusyId(null);
+    }
+  };
+
+  const onFund = async () => {
+    if (!fundSecret || !token || !canFund) return;
+    if (pot && pot.contractId !== id) return;
     const amount = parsePanelAmount();
     if (amount === null) return;
     setFundBusy(true);
     setFundResult(null);
     const result = await fundPot({
       contractId: id,
-      parentSecret: pot.parentSecret,
-      token: pot.token,
-      tokenSacId: pot.tokenSacId,
+      parentSecret: fundSecret,
+      token,
+      tokenSacId: fundSacId,
       amountUnits: amount,
     });
     setFundResult(result);
     if (result.status === "SUCCESS") {
-      void reportPayment("fund", result, amount, null);
+      void reportPayment("fund", result, amount, null, isMemberViewer ? guardianRecord?.displayName ?? null : null);
       recordActivity("Added money", amount, result);
       if (result.balance !== undefined) setBalance(result.balance);
       setPanel(null);
       await refreshState();
       const before = balance;
-      await refreshBalanceWithRetry(pot, result.balance ?? (before !== null ? before + amount : null));
+      await refreshBalanceWithRetry({ contractId: id, tokenSacId: fundSacId }, result.balance ?? (before !== null ? before + amount : null));
     }
     setFundBusy(false);
   };
 
   const onPaySchoolFees = async () => {
-    if (!pot || pot.contractId !== id) return;
+    if (!pot || pot.contractId !== id || !isOwnerViewer) return;
     const amount = parsePanelAmount();
     if (amount === null) return;
+    if (state && amount > state.perTxCap) {
+      setPayBusy(true);
+      await createPendingApproval(amount);
+      setPayBusy(false);
+      return;
+    }
     setPayBusy(true);
     setPayResult(null);
     const result = await paySchoolFees({
@@ -506,7 +674,11 @@ function PotPageInner() {
               <>
                 <p className="app-kicker" style={{ marginTop: 18 }}>Total balance</p>
                 <AnimatedBalance units={balance} token={token} reduced={reducedMotion} />
-                {balanceUpdating && <p className="muted" style={{ marginTop: 2 }}>Updating balance…</p>}
+                {balanceUpdating ? (
+                  <p className="muted" style={{ marginTop: 2 }}>Updating balance…</p>
+                ) : (
+                  updatedText && <p className="muted" style={{ marginTop: 2 }}>{updatedText}</p>
+                )}
 
                 <p className="app-status-text" style={{ marginTop: 16 }}>
                   <strong>Monthly limit:</strong> {formatAmount(spent, token)} of {formatAmount(monthlyCap, token)} used this month
@@ -530,16 +702,21 @@ function PotPageInner() {
                   One payment can be up to {formatAmount(state.perTxCap, token)}.
                 </p>
 
-                {hasKeys && (
+                {(canFund || isOwnerViewer) && (
                   <>
                 <div className="app-actions" style={{ marginTop: 0 }}>
-                  <button className="btn btn-primary" type="button" disabled={busy} onClick={() => openPanel("fund")}>
-                    Add money
-                  </button>
-                  <button className="btn" type="button" disabled={busy} onClick={() => openPanel("pay")}>
-                    Pay school fees
-                  </button>
+                  {canFund && (
+                    <button className="btn btn-primary" type="button" disabled={busy} onClick={() => openPanel("fund")}>
+                      Add money
+                    </button>
+                  )}
+                  {isOwnerViewer && (
+                    <button className="btn" type="button" disabled={busy} onClick={() => openPanel("pay")}>
+                      Pay school fees
+                    </button>
+                  )}
                 </div>
+                {pendingNotice && <p className="app-status-text" style={{ marginTop: 10 }}>{pendingNotice}</p>}
 
                 <AnimatePresence>
                 {panel && (
@@ -614,7 +791,7 @@ function PotPageInner() {
             )}
           </section>
 
-          {!hasKeys && (
+          {!viewerPublicKey && (
           <section className="app-card">
             <p className="app-kicker">Actions</p>
             <h2 style={{ margin: "8px 0 10px", fontFamily: "var(--font-display), Georgia, serif" }}>Add money or pay</h2>
@@ -627,6 +804,43 @@ function PotPageInner() {
                   <Link className="btn btn-primary" href="/app/new">Create a pot</Link>
                 </div>
           </section>
+          )}
+
+          {(apiDetails?.pendingPayments ?? []).length > 0 && (
+            <section className="app-card">
+              <p className="app-kicker">Approvals</p>
+              <h2 style={{ margin: "8px 0 10px", fontFamily: "var(--font-display), Georgia, serif" }}>Payments waiting for approval</h2>
+              <ul className="app-activity">
+                {(apiDetails?.pendingPayments ?? []).map((pending) => (
+                  <li key={pending.id}>
+                    <strong>{formatAmount(BigInt(pending.amount_units), pending.token)}</strong>
+                    <span className="muted">{pending.purpose ? `for ${pending.purpose}` : ""}</span>
+                    <span className="muted">
+                      {pending.status === "pending"
+                        ? "Waiting for guardian approval"
+                        : pending.status === "approved"
+                          ? "Approved — ready to send"
+                          : "Paid"}
+                    </span>
+                    {isGuardianViewer && pending.status === "pending" && (
+                      <button className="btn btn-primary" type="button" disabled={pendingBusyId === pending.id} onClick={() => void approvePending(pending)}>
+                        {pendingBusyId === pending.id ? "Approving…" : "Approve"}
+                      </button>
+                    )}
+                    {isOwnerViewer && pending.status === "approved" && (
+                      <button className="btn btn-primary" type="button" disabled={pendingBusyId === pending.id} onClick={() => void executePendingSpend(pending)}>
+                        {pendingBusyId === pending.id ? "Sending…" : "Send payment"}
+                      </button>
+                    )}
+                    {pending.status === "executed" && pending.tx_hash && (
+                      <a className="scene-link" href={`https://stellar.expert/explorer/testnet/tx/${pending.tx_hash}`} target="_blank" rel="noopener noreferrer">
+                        View transaction
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           <section className="app-card">
@@ -707,8 +921,11 @@ function PotPageInner() {
             {hasKeys && (
               <>
                 <div className="app-actions">
-                  <button className="btn btn-primary" type="button" disabled={inviteBusy} onClick={() => void createGuardianInvite()}>
+                  <button className="btn btn-primary" type="button" disabled={inviteBusy} onClick={() => void createGuardianInvite("guardian")}>
                     {inviteBusy ? "Creating invite…" : "Invite a guardian"}
+                  </button>
+                  <button className="btn" type="button" disabled={inviteBusy} onClick={() => void createGuardianInvite("member")}>
+                    Invite a member
                   </button>
                   {inviteLinkText && <CopyButton text={inviteLinkText} label="Copy invite link" />}
                 </div>
