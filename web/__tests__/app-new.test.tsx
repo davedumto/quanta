@@ -69,7 +69,7 @@ describe("/app/new", () => {
     expect(await screen.findByText(/10 XLM \(100000000 stroops\)/i)).toBeTruthy();
     expect(screen.getByText(/30 XLM \(300000000 stroops\)/i)).toBeTruthy();
     expect(screen.getByText(/86400 seconds/i)).toBeTruthy();
-    expect(screen.getByText(/read from testnet reference contract CC4HKELOZ/i)).toBeTruthy();
+    expect(screen.getByText(/read from testnet reference contract CAJBD4JE/i)).toBeTruthy();
   });
 
   it("creates a pot, shows each transaction hash with an explorer link and stores keys locally", async () => {

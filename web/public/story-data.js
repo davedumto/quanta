@@ -3,7 +3,7 @@ window.STORY = {
   network: "testnet",
   network_passphrase: "Test SDF Network ; September 2015",
   banner: "TESTNET ONLY - NOT FOR PRODUCTION USE",
-  contract_id: "CA4XESMNKOEHZBWRN2LNONNEOUGNSI6Z5CJ6NEVIVM4X44OATTKZU6EM",
+  contract_id: "CAJBD4JESH4HZOPVBKAG5CE2HNG45HMEY7TDEARJRA3J7KUCEMSHT3K7",
   deadline: {
     armed_at_s: 1797248485,
     activates_at_s: 1797248545,
