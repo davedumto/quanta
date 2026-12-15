@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { MotionConfig, AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
@@ -23,13 +22,9 @@ import {
 } from "../../../../lib/potActions";
 import { formatAmount, formatUnits, parseUnits, type TokenSymbol } from "../../../../lib/amounts";
 import { CopyButton, ShortIdWithCopy, formatFriendlyDate, shortId } from "../../ui";
-import { fillFraction } from "../../../../components/fill";
 import { pollBalanceValue } from "../../../../lib/balanceRetry";
 import Tick from "../../../../components/Tick";
 import { usePrefersReducedMotion } from "../../../../components/usePrefersReducedMotion";
-
-// The 3D viewer (three.js) loads only on this page.
-const PotScene = dynamic(() => import("../../../../components/PotScene"), { ssr: false });
 
 function AnimatedBalance({ units, token, reduced }: { units: bigint | null; token: TokenSymbol | null; reduced: boolean }) {
   const motionValue = useMotionValue(0);
@@ -351,14 +346,6 @@ function PotPageInner() {
               )}
             </p>
 
-            <div style={{ marginTop: 16 }}>
-              <PotScene
-                name={pot?.name ?? "Family pot"}
-                balanceLabel={balance !== null ? formatAmount(balance, token) : "Updating balance…"}
-                fillFraction={fillFraction(balance, state?.perPeriodCap ?? null)}
-              />
-            </div>
-
             {loading && <p className="muted" style={{ marginTop: 14 }}>Reading this pot…</p>}
             {error && (
               <div className="app-status app-error" aria-live="polite" style={{ marginTop: 14 }}>
@@ -369,7 +356,7 @@ function PotPageInner() {
 
             {state && !error && (
               <>
-                <p className="app-kicker" style={{ marginTop: 18 }}>Balance</p>
+                <p className="app-kicker" style={{ marginTop: 18 }}>Total balance</p>
                 <AnimatedBalance units={balance} token={token} reduced={reducedMotion} />
                 {balanceUpdating && <p className="muted" style={{ marginTop: 2 }}>Updating balance…</p>}
 
@@ -394,26 +381,9 @@ function PotPageInner() {
                 <p className="muted" style={{ marginTop: 6 }}>
                   One payment can be up to {formatAmount(state.perTxCap, token)}.
                 </p>
-              </>
-            )}
-          </section>
 
-          <section className="app-card">
-            <p className="app-kicker">Actions</p>
-            <h2 style={{ margin: "8px 0 10px", fontFamily: "var(--font-display), Georgia, serif" }}>Add money or pay</h2>
-            {!hasKeys ? (
-              <>
-                <p className="muted" style={{ marginTop: 0 }}>
-                  Keys for this pot are not in this browser. Open this pot from the browser where you created it.
-                </p>
-                {clearMessage && <p className="muted">{clearMessage}</p>}
-                <div className="app-actions">
-                  <Link className="btn" href="/app">Back to my pots</Link>
-                  <Link className="btn btn-primary" href="/app/new">Create a pot</Link>
-                </div>
-              </>
-            ) : (
-              <>
+                {hasKeys && (
+                  <>
                 <div className="app-actions" style={{ marginTop: 0 }}>
                   <button className="btn btn-primary" type="button" disabled={busy} onClick={() => openPanel("fund")}>
                     Add money
@@ -471,9 +441,26 @@ function PotPageInner() {
 
                 {fundResult && <ResultNote title="Added money" result={fundResult} />}
                 {payResult && <ResultNote title="Paid school fees" result={payResult} />}
+                  </>
+                )}
               </>
             )}
           </section>
+
+          {!hasKeys && (
+          <section className="app-card">
+            <p className="app-kicker">Actions</p>
+            <h2 style={{ margin: "8px 0 10px", fontFamily: "var(--font-display), Georgia, serif" }}>Add money or pay</h2>
+                <p className="muted" style={{ marginTop: 0 }}>
+                  Keys for this pot are not in this browser. Open this pot from the browser where you created it.
+                </p>
+                {clearMessage && <p className="muted">{clearMessage}</p>}
+                <div className="app-actions">
+                  <Link className="btn" href="/app">Back to my pots</Link>
+                  <Link className="btn btn-primary" href="/app/new">Create a pot</Link>
+                </div>
+          </section>
+          )}
 
           <section className="app-card">
             <p className="app-kicker">History</p>

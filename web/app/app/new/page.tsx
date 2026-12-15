@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { MotionConfig, motion } from "motion/react";
 import { createPot, type CreatePotResult, type CreateProgress, type CreateStep } from "../../../lib/createPot";
@@ -12,9 +11,6 @@ import { REFERENCE_CONTRACT_ID, USDC_SAC, XLM_SAC, explorerTx } from "../../../l
 import { ShortIdWithCopy } from "../ui";
 import Tick from "../../../components/Tick";
 import { usePrefersReducedMotion } from "../../../components/usePrefersReducedMotion";
-
-// The 3D viewer (three.js) loads only here, on step 3 — never on step 1.
-const PotScene = dynamic(() => import("../../../components/PotScene"), { ssr: false });
 
 const TOKEN_SAC: Record<TokenSymbol, string> = { XLM: XLM_SAC, USDC: USDC_SAC };
 
@@ -415,7 +411,7 @@ export default function NewPotPage() {
 
                 {(attempted || busy) && (
                   <MotionConfig reducedMotion="user">
-                    <div className="app-grid" style={{ marginTop: 14, alignItems: "start" }}>
+                    <div style={{ marginTop: 14 }}>
                       <ul className="app-progress-lines" aria-label="Creation progress" style={{ marginTop: 0 }}>
                         {PROGRESS_LINES.map((line) => {
                           const status = lineStatus(line);
@@ -448,11 +444,6 @@ export default function NewPotPage() {
                           );
                         })}
                       </ul>
-                      <PotScene
-                        name={name.trim() ? name.trim().slice(0, 60) : "Your pot"}
-                        balanceLabel={result ? formatAmount(BigInt(0), token) : "Being created"}
-                        fillFraction={result ? 0 : null}
-                      />
                     </div>
                   </MotionConfig>
                 )}

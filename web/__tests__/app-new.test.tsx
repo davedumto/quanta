@@ -14,11 +14,6 @@ vi.mock("../lib/readPot", () => ({
   readCaps: readCapsMock,
 }));
 
-vi.mock("../components/PotScene", () => ({
-  default: ({ name }: { name: string }) => <div data-testid="pot-scene">{name}</div>,
-  usePrefersReducedMotion: () => false,
-}));
-
 vi.mock("lottie-react", () => ({
   Lottie: () => <span data-testid="tick-animation" />,
 }));
