@@ -43,7 +43,71 @@ export type StoredPotSummary = {
   createdAt: string;
   token: TokenSymbol;
   name?: string;
+  role?: "owner" | "guardian";
 };
+
+/** A pot joined as guardian, with keys generated on the guardian's device. */
+export type GuardianPotRecord = {
+  potId: string;
+  name: string;
+  token: TokenSymbol;
+  tokenSacId: string;
+  ownerPublicKey: string;
+  /** The guardian's own Ed25519 public key on this device. */
+  publicKey: string;
+  displayName: string;
+  guardianEdSecret: string;
+  guardianMlDsaSecretHex: string;
+  guardianMlDsaPublicKeyHex: string;
+  slotId: number | null;
+};
+
+export const GUARDIAN_STORAGE_PREFIX = "quanta-vault:guardian-pot:v1:";
+
+export function guardianStorageKey(potId: string): string {
+  return `${GUARDIAN_STORAGE_PREFIX}${potId}`;
+}
+
+export function saveGuardianPot(record: GuardianPotRecord): void {
+  const store = storage();
+  if (!store) return;
+  store.setItem(guardianStorageKey(record.potId), JSON.stringify(record));
+}
+
+export function loadGuardianPot(potId: string): GuardianPotRecord | null {
+  const store = storage();
+  if (!store) return null;
+  try {
+    const parsed = JSON.parse(store.getItem(guardianStorageKey(potId)) || "null") as GuardianPotRecord | null;
+    if (!parsed || typeof parsed !== "object" || parsed.potId !== potId) return null;
+    if (typeof parsed.publicKey !== "string" || typeof parsed.guardianEdSecret !== "string") return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function listGuardianPots(): StoredPotSummary[] {
+  const store = storage();
+  if (!store) return [];
+  const summaries: StoredPotSummary[] = [];
+  for (let i = 0; i < store.length; i++) {
+    const key = store.key(i);
+    if (!key || !key.startsWith(GUARDIAN_STORAGE_PREFIX)) continue;
+    const potId = key.slice(GUARDIAN_STORAGE_PREFIX.length);
+    const record = loadGuardianPot(potId);
+    if (!record) continue;
+    summaries.push({
+      contractId: record.potId,
+      parentPublicKey: record.ownerPublicKey,
+      createdAt: "",
+      token: record.token,
+      ...(record.name ? { name: record.name } : {}),
+      role: "guardian",
+    });
+  }
+  return summaries;
+}
 
 /** One recorded money movement for a pot, shown in Recent activity. */
 export type PotActivity = {
@@ -195,7 +259,9 @@ export function listPots(): StoredPotSummary[] {
       ...(pot.name ? { name: pot.name } : {}),
     });
   }
-  return summaries.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const owned = summaries.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const ownedIds = new Set(owned.map((pot) => pot.contractId));
+  return [...owned, ...listGuardianPots().filter((pot) => !ownedIds.has(pot.contractId))];
 }
 
 /**
@@ -208,5 +274,6 @@ export function clearPot(contractId: string): boolean {
   const existed = store.getItem(key) !== null;
   store.removeItem(key);
   store.removeItem(activityStorageKey(contractId));
+  store.removeItem(guardianStorageKey(contractId));
   return existed;
 }

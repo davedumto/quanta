@@ -48,7 +48,7 @@ function PotCard({ pot }: { pot: StoredPotSummary }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, ease: "easeOut" }}
     >
-      <p className="app-pot-token">{pot.token} pot</p>
+      <p className="app-pot-token">{pot.role === "guardian" ? `Guardian access · ${pot.token}` : `${pot.token} pot`}</p>
       <h2 className="app-pot-name">{pot.name ?? "Family pot"}</h2>
       <p className="app-pot-balance">
         {balance !== null ? formatAmount(balance, pot.token) : balanceKnown ? "Balance not available" : "…"}

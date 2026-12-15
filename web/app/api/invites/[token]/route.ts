@@ -22,6 +22,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
       pot_id: pot.pot_id,
       name: pot.name,
       token: pot.token,
+      token_sac_id: pot.token_sac_id,
       owner_public_key: pot.owner_public_key,
     },
   });

@@ -125,7 +125,7 @@ describe("/app/new", () => {
       return CREATED;
     });
 
-    const fetchSpy = vi.fn();
+    const fetchSpy = vi.fn(async () => ({ ok: true, json: async () => ({}) }) as any);
     vi.stubGlobal("fetch", fetchSpy);
 
     render(<NewPotPage />);
@@ -172,7 +172,15 @@ describe("/app/new", () => {
     expect(text).not.toContain(CREATED.opsEdSecret);
     expect(text).not.toContain("ML-DSA");
     expect(text).not.toContain("stroops");
-    expect(fetchSpy).not.toHaveBeenCalled();
+    // The only request is pot registration, and it carries no secrets.
+    expect(fetchSpy).toHaveBeenCalled();
+    for (const [url] of fetchSpy.mock.calls) {
+      expect(String(url)).toBe("/api/pots");
+    }
+    const registrationBody = JSON.stringify(fetchSpy.mock.calls);
+    for (const secret of [CREATED.parentSecret, CREATED.guardianEdSecret, CREATED.guardianMlDsaSecretHex, CREATED.opsEdSecret]) {
+      expect(registrationBody).not.toContain(secret);
+    }
 
     vi.unstubAllGlobals();
   });
