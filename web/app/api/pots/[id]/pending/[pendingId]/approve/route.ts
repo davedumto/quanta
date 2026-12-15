@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { StrKey } from "@stellar/stellar-sdk";
-import { getDb, runMigration } from "../../../../../../lib/server/db";
-import { approvePendingPayment } from "../../../../../../lib/server/store";
+import { getDb, runMigration } from "../../../../../../../lib/server/db";
+import { approvePendingPayment } from "../../../../../../../lib/server/store";
 
 function bad(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });
