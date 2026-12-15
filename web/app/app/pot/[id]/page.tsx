@@ -28,7 +28,7 @@ import { CopyButton, ShortIdWithCopy, formatFriendlyDate, shortId } from "../../
 import { pollBalanceValue } from "../../../../lib/balanceRetry";
 import Tick from "../../../../components/Tick";
 import { usePrefersReducedMotion } from "../../../../components/usePrefersReducedMotion";
-import { approveSigningMessage, inviteSigningMessage, pendingSigningMessage } from "../../../../lib/inviteMessage";
+import { approveSigningMessage, freshNonceAndTimestamp, inviteSigningMessage, pendingSigningMessage } from "../../../../lib/inviteMessage";
 import { useVisiblePolling } from "../../../../lib/useVisiblePolling";
 import { setGuardianOnChain, signAuthEntryForSigner } from "../../../../lib/guardianKey";
 
@@ -296,15 +296,6 @@ function PotPageInner() {
   const fundSecret = pot?.parentSecret ?? guardianRecord?.guardianEdSecret ?? null;
   const fundSacId = pot?.tokenSacId ?? (guardianRecord ? guardianRecord.tokenSacId || defaultSacForToken(guardianRecord.token) : "");
 
-  // Live updates: poll the index and on-chain state every 12 seconds while
-  // this tab is visible (useVisiblePolling pauses when hidden).
-  useVisiblePolling(() => {
-    void refreshApiDetails(id);
-    void refreshState();
-    if (pot) void refreshBalance(pot);
-    else if (guardianRecord)
-      void refreshBalance({ contractId: id, tokenSacId: guardianRecord.tokenSacId || defaultSacForToken(guardianRecord.token) });
-  }, 12000, !!id);
   const busy = fundBusy || payBusy;
 
   const refreshState = async () => {
@@ -314,6 +305,16 @@ function PotPageInner() {
       // Keep the last good read.
     }
   };
+
+  // Live updates: poll the index and on-chain state every 12 seconds while
+  // this tab is visible (useVisiblePolling pauses when hidden).
+  useVisiblePolling(() => {
+    void refreshApiDetails(id);
+    void refreshState();
+    if (pot) void refreshBalance(pot);
+    else if (guardianRecord)
+      void refreshBalance({ contractId: id, tokenSacId: guardianRecord.tokenSacId || defaultSacForToken(guardianRecord.token) });
+  }, 12000, !!id);
 
   const openPanel = (kind: Exclude<PanelKind, null>) => {
     setPanel(kind);
@@ -371,10 +372,7 @@ function PotPageInner() {
     try {
       const { Keypair } = await import("@stellar/stellar-sdk");
       const owner = Keypair.fromSecret(pot.parentSecret);
-      const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
-      const timestamp = Date.now();
+      const { nonce, timestamp } = freshNonceAndTimestamp();
       const message = new TextEncoder().encode(inviteSigningMessage(id, nonce, timestamp));
       const signature = Buffer.from(Array.from(owner.sign(message as never))).toString("base64");
       const res = await fetch("/api/invites", {
@@ -439,10 +437,7 @@ function PotPageInner() {
     try {
       const { Keypair } = await import("@stellar/stellar-sdk");
       const owner = Keypair.fromSecret(pot.parentSecret);
-      const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
-      const timestamp = Date.now();
+      const { nonce, timestamp } = freshNonceAndTimestamp();
       const message = Buffer.from(pendingSigningMessage(id, amount.toString(), nonce, timestamp), "utf8");
       const signature = Buffer.from(Array.from(owner.sign(message as never))).toString("base64");
       const res = await fetch("/api/pending-payments", {
@@ -466,10 +461,7 @@ function PotPageInner() {
     try {
       const { Keypair } = await import("@stellar/stellar-sdk");
       const guardian = Keypair.fromSecret(guardianRecord.guardianEdSecret);
-      const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
-      const timestamp = Date.now();
+      const { nonce, timestamp } = freshNonceAndTimestamp();
       const message = Buffer.from(approveSigningMessage(pending.id, nonce, timestamp), "utf8");
       const signature = Buffer.from(Array.from(guardian.sign(message as never))).toString("base64");
       const res = await fetch(`/api/pots/${id}/pending/${pending.id}/approve`, {

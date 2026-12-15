@@ -15,3 +15,11 @@ export function pendingSigningMessage(potId: string, amountUnits: string, nonce:
 export function approveSigningMessage(pendingId: string, nonce: string, timestamp: number): string {
   return `QuantaVault:approve:${pendingId}:${nonce}:${timestamp}`;
 }
+
+/** Fresh nonce + timestamp for a signed request (client-side helper). */
+export function freshNonceAndTimestamp(): { nonce: string; timestamp: number } {
+  const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return { nonce, timestamp: Date.now() };
+}

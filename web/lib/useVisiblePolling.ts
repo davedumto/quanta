@@ -9,21 +9,22 @@ import { useEffect, useRef } from "react";
  */
 export function useVisiblePolling(callback: () => void | Promise<void>, intervalMs: number, enabled = true): void {
   const callbackRef = useRef(callback);
-  callbackRef.current = callback;
+  useEffect(() => {
+    callbackRef.current = callback;
+  }, [callback]);
 
   useEffect(() => {
     if (!enabled) return;
-    let timer: ReturnType<typeof setInterval> | undefined;
     const run = () => {
       if (document.visibilityState === "visible") void callbackRef.current();
     };
+    const timer = setInterval(run, intervalMs);
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") run();
     };
-    timer = setInterval(run, intervalMs);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      if (timer) clearInterval(timer);
+      clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [enabled, intervalMs]);

@@ -62,12 +62,14 @@ describe("pot storage", () => {
         parentPublicKey: "GDVT7MCVHAHR647UAASZCDQ26JGY4MFDS2RZMXLXGG2JWPN55XKWB4KE",
         createdAt: "2026-12-16T10:00:00.000Z",
         token: "XLM",
+        role: "owner",
       },
       {
         contractId: POT_A,
         parentPublicKey: "GDVT7MCVHAHR647UAASZCDQ26JGY4MFDS2RZMXLXGG2JWPN55XKWB4KE",
         createdAt: "2026-12-15T10:00:00.000Z",
         token: "XLM",
+        role: "owner",
       },
     ]);
   });
@@ -103,6 +105,7 @@ describe("pot storage", () => {
         parentPublicKey: "GDVT7MCVHAHR647UAASZCDQ26JGY4MFDS2RZMXLXGG2JWPN55XKWB4KE",
         createdAt: "2026-12-15T10:00:00.000Z",
         token: "USDC",
+        role: "owner",
       },
     ]);
   });
