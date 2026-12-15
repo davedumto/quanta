@@ -73,12 +73,12 @@ function ResultNote({ title, result }: { title: string; result: ActionResult }) 
         </p>
       )}
       {result.status === "SUCCESS" && result.hash && (
-        <p className="app-status-text" style={{ marginTop: 6 }}>
+        <div className="app-status-text" style={{ marginTop: 6 }}>
           <Tick />{" "}
           <a className="scene-link" href={result.explorer} target="_blank" rel="noopener noreferrer">
             View transaction on explorer
           </a>
-        </p>
+        </div>
       )}
     </div>
   );
