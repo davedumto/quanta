@@ -394,7 +394,14 @@ async function addGuardianMlDsaSlot(params: {
  * caps, then the guardian ML-DSA-65 slot. Throws on the first real failure.
  */
 export async function createPot(
-  options: { token?: TokenSymbol; onProgress?: (progress: CreateProgress) => void; deps?: CreatePotDeps } = {},
+  options: {
+    token?: TokenSymbol;
+    /** Per-payment and monthly limits chosen by the user, in integer base
+     * units. Must not exceed the contract limits read from the reference pot. */
+    limits?: { perTx: bigint; perPeriod: bigint };
+    onProgress?: (progress: CreateProgress) => void;
+    deps?: CreatePotDeps;
+  } = {},
 ): Promise<CreatePotResult> {
   const deps = options.deps ?? {};
   const token = options.token ?? "XLM";
@@ -403,6 +410,16 @@ export async function createPot(
 
   const keys = await (deps.generateKeys ?? generateKeysInBrowser)();
   const caps = await (deps.readCaps ?? (() => readCaps(REFERENCE_CONTRACT_ID)))();
+  const chosen = options.limits ?? { perTx: caps.perTx, perPeriod: caps.perPeriod };
+  if (chosen.perTx <= BigInt(0) || chosen.perPeriod <= BigInt(0)) {
+    throw new Error("Limits must be above zero.");
+  }
+  if (chosen.perTx > caps.perTx || chosen.perPeriod > caps.perPeriod) {
+    throw new Error("That limit is higher than the contract allows. Lower it and try again.");
+  }
+  if (chosen.perTx > chosen.perPeriod) {
+    throw new Error("The per-payment limit cannot be higher than the monthly limit.");
+  }
 
   const fund = deps.fundAccount ?? friendbot;
   report({ step: "fundParent", label: "Fund parent account", status: "running" });
@@ -451,8 +468,8 @@ export async function createPot(
     owner: keys.parent.publicKey(),
     guardian: keys.guardian.publicKey(),
     opsEdPublicKey: keys.opsEd.rawPublicKey(),
-    perTx: caps.perTx,
-    perPeriod: caps.perPeriod,
+    perTx: chosen.perTx,
+    perPeriod: chosen.perPeriod,
     signer: keys.parent,
   });
   report({
@@ -508,7 +525,7 @@ export async function createPot(
     initializeHash: initialized.hash,
     addSlotHash: added.hash,
     token,
-    caps: { perTx: caps.perTx, perPeriod: caps.perPeriod, periodS: caps.periodS },
+    caps: { perTx: chosen.perTx, perPeriod: chosen.perPeriod, periodS: caps.periodS },
   };
 }
 

@@ -2,18 +2,59 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { listPots, type StoredPotSummary } from "../../lib/potStore";
+import { defaultSacForToken, listPots, type StoredPotSummary } from "../../lib/potStore";
+import { readTokenBalance } from "../../lib/readPot";
+import { formatAmount } from "../../lib/amounts";
+import { CopyButton, shortId } from "./ui";
 
-function formatCreatedAt(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+const SCHOOL_FEES = BigInt(150000000);
+
+function nextStep(balance: bigint | null): string {
+  if (balance === null) return "Checking the balance…";
+  if (balance <= BigInt(0)) return "Add money to get started.";
+  if (balance < SCHOOL_FEES) return "Add money before the next school-fee payment.";
+  return "Ready to pay school fees.";
+}
+
+function PotCard({ pot }: { pot: StoredPotSummary }) {
+  const [balance, setBalance] = useState<bigint | null>(null);
+  const [balanceKnown, setBalanceKnown] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const value = await readTokenBalance(pot.contractId, defaultSacForToken(pot.token));
+        if (!cancelled) {
+          setBalance(value);
+          setBalanceKnown(true);
+        }
+      } catch {
+        if (!cancelled) setBalanceKnown(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [pot.contractId, pot.token]);
+
+  return (
+    <article className="app-pot-card" data-testid={`pot-${pot.contractId}`}>
+      <p className="app-pot-token">{pot.token} pot</p>
+      <h2 className="app-pot-name">{pot.name ?? "Family pot"}</h2>
+      <p className="app-pot-balance">
+        {balance !== null ? formatAmount(balance, pot.token) : balanceKnown ? "Balance not available" : "…"}
+      </p>
+      <p className="app-pot-next">{nextStep(balance)}</p>
+      <p style={{ margin: 0 }}>
+        <span className="mono" title={pot.contractId}>{shortId(pot.contractId)}</span>{" "}
+        <CopyButton text={pot.contractId} label="Copy pot ID" />
+      </p>
+      <p style={{ margin: 0 }}>
+        <Link className="btn btn-primary" href={`/app/pot/${pot.contractId}`}>Open pot</Link>
+      </p>
+    </article>
+  );
 }
 
 export default function MyPotsPage() {
@@ -63,33 +104,24 @@ export default function MyPotsPage() {
               Pots saved in this browser. Keys stay here; another browser or device will not see them.
             </p>
 
-            {pots === null && <p className="muted">Reading pots stored in this browser...</p>}
+            {pots === null && <p className="muted">Reading pots stored in this browser…</p>}
 
             {pots !== null && pots.length === 0 && (
               <>
                 <p className="muted">No pots are stored in this browser yet.</p>
                 <div className="app-actions">
-                  <Link className="btn btn-primary" href="/app/new">Create a pot.</Link>
+                  <Link className="btn btn-primary" href="/app/new">Create a pot</Link>
                 </div>
               </>
             )}
 
             {pots !== null && pots.length > 0 && (
               <>
-                <dl className="app-meta">
+                <div className="app-pot-cards">
                   {pots.map((pot) => (
-                    <div className="app-meta-row" key={pot.contractId} data-testid={`pot-${pot.contractId}`}>
-                      <dt>Contract</dt>
-                      <dd className="mono">
-                        <Link className="scene-link" href={`/app/pot/${pot.contractId}`}>
-                          {pot.contractId}
-                        </Link>
-                        <br />
-                        {pot.token} · parent {pot.parentPublicKey} · created {formatCreatedAt(pot.createdAt)}
-                      </dd>
-                    </div>
+                    <PotCard key={pot.contractId} pot={pot} />
                   ))}
-                </dl>
+                </div>
                 <div className="app-actions">
                   <Link className="btn" href="/app/new">Create another pot</Link>
                 </div>

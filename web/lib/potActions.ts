@@ -222,8 +222,14 @@ export async function fundPot(params: {
   parentSecret: string;
   token: TokenSymbol;
   tokenSacId: string;
+  /** Amount in integer base units. Defaults to the standard fund amount. */
+  amountUnits?: bigint;
   deps?: FundPotDeps;
 }): Promise<ActionResult> {
+  const amount = params.amountUnits ?? FUND_AMOUNT_UNITS;
+  if (amount <= BigInt(0)) {
+    return { status: "FAILED", submitted: false, error: "Enter an amount above zero." };
+  }
   const deps = params.deps ?? {};
   let prep: PrepTransaction | null = null;
   try {
@@ -236,7 +242,7 @@ export async function fundPot(params: {
         ((p: { parent: Keypair; needed: bigint }) =>
           topUpUsdc(server, p.parent, p.needed, readBalance)))({
         parent,
-        needed: FUND_AMOUNT_UNITS,
+        needed: amount,
       });
     }
 
@@ -254,7 +260,7 @@ export async function fundPot(params: {
         args: [
           Address.fromString(parent.publicKey()).toScVal(),
           Address.fromString(params.contractId).toScVal(),
-          nativeToScVal(FUND_AMOUNT_UNITS, { type: "i128" }),
+          nativeToScVal(amount, { type: "i128" }),
         ],
       }))
       .setTimeout(60)
@@ -295,8 +301,14 @@ export async function paySchoolFees(params: {
   mlSlotId: number;
   token: TokenSymbol;
   tokenSacId: string;
+  /** Amount in integer base units. Defaults to the standard school-fee amount. */
+  amountUnits?: bigint;
   deps?: PaySchoolFeesDeps;
 }): Promise<ActionResult> {
+  const amount = params.amountUnits ?? SCHOOL_FEES_UNITS;
+  if (amount <= BigInt(0)) {
+    return { status: "FAILED", submitted: false, error: "Enter an amount above zero." };
+  }
   const deps = params.deps ?? {};
   try {
     const server = deps.server ?? (new rpc.Server(RPC_URL) as unknown as ServerLike);
@@ -319,7 +331,7 @@ export async function paySchoolFees(params: {
     const payload = buildSpendPayload(
       params.contractId,
       BigInt(0),
-      SCHOOL_FEES_UNITS,
+      amount,
       params.tokenSacId,
       school.publicKey(),
       nonce,

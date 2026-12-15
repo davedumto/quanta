@@ -27,7 +27,25 @@ export function formatAmount(units: bigint, token: TokenSymbol | null): string {
   return `${formatUnits(units)} ${token ?? "token units"}`;
 }
 
-/** Name of the base unit, used next to the raw integer value. */
-export function baseUnitLabel(token: TokenSymbol | null): string {
-  return token === "XLM" ? "stroops" : "base units";
+/** Name of the smallest unit, used next to the raw integer value. */
+export function baseUnitLabel(_token: TokenSymbol | null): string {
+  return "base units";
+}
+
+/**
+ * Parses a plain decimal amount typed by the user (e.g. "15" or "15.5") into
+ * integer base units. Rejects anything that is not a non-negative decimal
+ * with at most `decimals` fractional digits.
+ */
+export function parseUnits(value: string, decimals: number = TOKEN_DECIMALS): bigint {
+  const clean = value.trim().replace(/,/g, "");
+  if (!/^\d+(\.\d+)?$/.test(clean)) {
+    throw new Error("Enter an amount using numbers only, like 15 or 15.5.");
+  }
+  const [whole, fraction = ""] = clean.split(".");
+  if (fraction.length > decimals) {
+    throw new Error(`Use at most ${decimals} decimal places.`);
+  }
+  const base = BigInt(10) ** BigInt(decimals);
+  return BigInt(whole) * base + BigInt(fraction.padEnd(decimals, "0") || "0");
 }

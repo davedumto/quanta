@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseUnitLabel, formatAmount, formatUnits } from "@/lib/amounts";
+import { baseUnitLabel, formatAmount, formatUnits, parseUnits } from "@/lib/amounts";
 
 describe("token amount formatting", () => {
   it("formats 7-decimal base units without floating point", () => {
@@ -27,11 +27,22 @@ describe("token amount formatting", () => {
     expect(() => formatUnits(BigInt(1), 1.5)).toThrow(/decimals/);
   });
 
+  it("parses plain decimal amounts into base units", () => {
+    expect(parseUnits("15")).toBe(BigInt(150000000));
+    expect(parseUnits("15.5")).toBe(BigInt(155000000));
+    expect(parseUnits(" 0.0000001 ")).toBe(BigInt(1));
+    expect(parseUnits("1,000")).toBe(BigInt(10000000000));
+    expect(() => parseUnits("")).toThrow(/numbers only/);
+    expect(() => parseUnits("-5")).toThrow(/numbers only/);
+    expect(() => parseUnits("1.12345678")).toThrow(/decimal places/);
+    expect(() => parseUnits("abc")).toThrow(/numbers only/);
+  });
+
   it("adds the token symbol and names the base unit", () => {
     expect(formatAmount(BigInt(20_000_000), "USDC")).toBe("2 USDC");
     expect(formatAmount(BigInt(150_000_000), "XLM")).toBe("15 XLM");
     expect(formatAmount(BigInt(150_000_000), null)).toBe("15 token units");
-    expect(baseUnitLabel("XLM")).toBe("stroops");
+    expect(baseUnitLabel("XLM")).toBe("base units");
     expect(baseUnitLabel("USDC")).toBe("base units");
   });
 });
