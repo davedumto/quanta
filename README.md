@@ -4,7 +4,7 @@ Post-quantum custody policies for long-lived Stellar treasuries, built on Protoc
 
 > ⚠️ Testnet only. Not audited. No real funds.
 
-The team began building locally on 13 December 2026 at about 18:30 WAT, before the submission window opened at 17:00 WAT on 14 December 2026. The git history begins on the date of the first commit, and earlier work is not in git.
+The team began building locally on 13 December 2026 at about 18:30 WAT, before the submission window opened at 17:00 WAT on 14 December 2026. The git history begins on the date of the first commit, and earlier work is not in git. The browser app added a USDC option alongside XLM on 15 December 2026 (the token is recorded with the pot in this browser; the choice is not enforced on-chain).
 
 ## Build
 
