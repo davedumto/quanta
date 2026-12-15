@@ -25,6 +25,17 @@ import { CopyButton, ShortIdWithCopy, formatFriendlyDate, shortId } from "../../
 import { pollBalanceValue } from "../../../../lib/balanceRetry";
 import Tick from "../../../../components/Tick";
 import { usePrefersReducedMotion } from "../../../../components/usePrefersReducedMotion";
+import { inviteSigningMessage } from "../../../../lib/inviteMessage";
+import { setGuardianOnChain, signAuthEntryForSigner } from "../../../../lib/guardianKey";
+
+type ApiMember = { public_key: string; role: string; display_name: string; joined_at: string };
+type ApiPayment = {
+  tx_hash: string; kind: string; amount_units: string; token: TokenSymbol;
+  from_address: string; to_address: string | null; purpose: string | null;
+  funded_by_name: string | null; ledger: number; confirmed_at: string;
+};
+type ApiInvite = { role: string; created_at: string; expires_at: string; status: string };
+type ApiDetails = { members: ApiMember[]; invites: ApiInvite[]; payments: ApiPayment[] };
 
 function AnimatedBalance({ units, token, reduced }: { units: bigint | null; token: TokenSymbol | null; reduced: boolean }) {
   const motionValue = useMotionValue(0);
@@ -103,10 +114,38 @@ function PotPageInner() {
   const [fundResult, setFundResult] = useState<ActionResult | null>(null);
   const [payResult, setPayResult] = useState<ActionResult | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
+  const [apiDetails, setApiDetails] = useState<ApiDetails | null>(null);
+  const [inviteLinkText, setInviteLinkText] = useState<string | null>(null);
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [payPurpose, setPayPurpose] = useState("School fees");
+  const [guardianTxInput, setGuardianTxInput] = useState("");
+  const [ownerSignedTx, setOwnerSignedTx] = useState<string | null>(null);
+  const [guardianTxError, setGuardianTxError] = useState<string | null>(null);
+  const [setGuardianBusy, setSetGuardianBusy] = useState(false);
+  const [setGuardianResult, setSetGuardianResult] = useState<string | null>(null);
 
   useEffect(() => {
     setPot(loadPot(id));
     setActivity(loadActivity(id));
+    setGuardianTxInput("");
+    setOwnerSignedTx(null);
+    setInviteLinkText(null);
+  }, [id]);
+
+  const refreshApiDetails = async (potId: string) => {
+    try {
+      const res = await fetch(`/api/pots/${potId}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      setApiDetails({ members: data.members ?? [], invites: data.invites ?? [], payments: data.payments ?? [] });
+    } catch {
+      // The shared index is optional locally; chain reads still work.
+    }
+  };
+
+  useEffect(() => {
+    if (id) void refreshApiDetails(id);
   }, [id]);
 
   useEffect(() => {
@@ -212,6 +251,91 @@ function PotPageInner() {
     setActivity(next);
   };
 
+  const reportPayment = async (kind: "fund" | "spend", result: ActionResult, amount: bigint, purpose: string | null) => {
+    if (!result.hash) return;
+    try {
+      await fetch("/api/payments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ txHash: result.hash, potId: id, kind, purpose }),
+      });
+    } catch {
+      // Local activity still records the payment in this browser.
+    }
+    void refreshApiDetails(id);
+    void amount;
+  };
+
+  const createGuardianInvite = async () => {
+    if (!pot || pot.contractId !== id) return;
+    setInviteBusy(true);
+    setInviteError(null);
+    try {
+      const { Keypair } = await import("@stellar/stellar-sdk");
+      const owner = Keypair.fromSecret(pot.parentSecret);
+      const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+      const timestamp = Date.now();
+      const message = new TextEncoder().encode(inviteSigningMessage(id, nonce, timestamp));
+      const signature = Buffer.from(Array.from(owner.sign(message as never))).toString("base64");
+      const res = await fetch("/api/invites", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ potId: id, nonce, timestamp, signature, role: "guardian" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Invite could not be created.");
+      const link = `${window.location.origin}/invite/${data.token}`;
+      setInviteLinkText(link);
+      try {
+        window.localStorage.setItem(`quanta-vault:invite:v1:${id}`, JSON.stringify({ token: data.token, createdAt: new Date().toISOString() }));
+      } catch {}
+      void refreshApiDetails(id);
+    } catch (e) {
+      setInviteError(e instanceof Error ? e.message : "Invite could not be created.");
+    } finally {
+      setInviteBusy(false);
+    }
+  };
+
+  const onSetGuardianOfficial = async (newGuardianAddress: string) => {
+    if (!pot || pot.contractId !== id) return;
+    setSetGuardianBusy(true);
+    setSetGuardianResult(null);
+    setGuardianTxError(null);
+    try {
+      const { Keypair } = await import("@stellar/stellar-sdk");
+      const result = await setGuardianOnChain({
+        contractId: id,
+        owner: Keypair.fromSecret(pot.parentSecret),
+        currentGuardian: Keypair.fromSecret(pot.guardianEdSecret),
+        newGuardianAddress,
+      });
+      setSetGuardianResult(`Guardian made official. Transaction ${result.hash}`);
+      await refreshState();
+    } catch (e) {
+      setGuardianTxError(e instanceof Error ? e.message : "Could not update the guardian.");
+    } finally {
+      setSetGuardianBusy(false);
+    }
+  };
+
+  const onSignGuardianTx = async () => {
+    if (!pot || pot.contractId !== id) return;
+    setGuardianTxError(null);
+    setOwnerSignedTx(null);
+    try {
+      const { Keypair } = await import("@stellar/stellar-sdk");
+      const xdr = guardianTxInput.trim();
+      if (!xdr) throw new Error("Paste the guardian's transaction first.");
+      const signed = await signAuthEntryForSigner(xdr, Keypair.fromSecret(pot.parentSecret));
+      setOwnerSignedTx(signed);
+    } catch (e) {
+      setGuardianTxError(e instanceof Error ? e.message : "Could not sign that transaction.");
+    }
+  };
+
   const onFund = async () => {
     if (!pot || pot.contractId !== id) return;
     const amount = parsePanelAmount();
@@ -227,6 +351,7 @@ function PotPageInner() {
     });
     setFundResult(result);
     if (result.status === "SUCCESS") {
+      void reportPayment("fund", result, amount, null);
       recordActivity("Added money", amount, result);
       if (result.balance !== undefined) setBalance(result.balance);
       setPanel(null);
@@ -255,6 +380,7 @@ function PotPageInner() {
     });
     setPayResult(result);
     if (result.status === "SUCCESS") {
+      void reportPayment("spend", result, amount, payPurpose.trim() || null);
       recordActivity("Paid school fees", amount, result);
       if (result.accumulator !== undefined) {
         const accumulator = result.accumulator;
@@ -297,6 +423,17 @@ function PotPageInner() {
   const spent = state?.accumulator ?? BigInt(0);
   const monthlyCap = state?.perPeriodCap ?? BigInt(0);
   const meterPercent = monthlyCap > BigInt(0) ? Math.min(100, Number((spent * BigInt(10000)) / monthlyCap) / 100) : 0;
+  const apiMembers = apiDetails?.members ?? [];
+  const memberName = (publicKey: string | null | undefined): string | null => {
+    if (!publicKey) return null;
+    const hit = apiMembers.find((m) => m.public_key === publicKey);
+    return hit && hit.display_name !== "Owner" ? hit.display_name : null;
+  };
+  const joinedGuardian = apiMembers.find((m) => m.role === "guardian") ?? null;
+  const chainGuardianIsJoined = !!joinedGuardian && state?.guardian === joinedGuardian.public_key;
+  const latestInvite = apiDetails?.invites?.[0] ?? null;
+  const apiPayments = apiDetails?.payments ?? [];
+
   const secondKeySlot = keySlots.find((slot) => slot.scheme === "MlDsa65");
   const hasKeys = !!pot && pot.contractId === id;
 
@@ -407,6 +544,25 @@ function PotPageInner() {
                     <h3 style={{ margin: 0, fontFamily: "var(--font-display), Georgia, serif" }}>
                       {panel === "fund" ? "Add money" : "Pay school fees"}
                     </h3>
+                    {panel === "pay" && (
+                      <div className="app-field" style={{ marginTop: 6 }}>
+                        <label htmlFor="action-purpose">What is this payment for?</label>
+                        <input
+                          id="action-purpose"
+                          type="text"
+                          list="purpose-suggestions"
+                          value={payPurpose}
+                          disabled={busy}
+                          onChange={(e) => setPayPurpose(e.target.value)}
+                        />
+                        <datalist id="purpose-suggestions">
+                          <option value="School fees" />
+                          <option value="Rent" />
+                          <option value="Electricity" />
+                          <option value="Other" />
+                        </datalist>
+                      </div>
+                    )}
                     <div className="app-field" style={{ marginTop: 6 }}>
                       <label htmlFor="action-amount">Amount ({token})</label>
                       <input
@@ -465,7 +621,26 @@ function PotPageInner() {
           <section className="app-card">
             <p className="app-kicker">History</p>
             <h2 style={{ margin: "8px 0 10px", fontFamily: "var(--font-display), Georgia, serif" }}>Recent activity</h2>
-            {activity.length === 0 ? (
+            {apiPayments.length > 0 ? (
+              <ul className="app-activity">
+                {apiPayments.map((payment) => (
+                  <li key={payment.tx_hash}>
+                    <strong>{payment.kind === "fund" ? "Added money" : "Paid school fees"}</strong>
+                    <span>{formatAmount(BigInt(payment.amount_units), payment.token)}</span>
+                    <span className="muted">
+                      {payment.kind === "fund" ? "from " : ""}
+                      {payment.kind === "fund"
+                        ? payment.funded_by_name ?? memberName(payment.from_address) ?? shortId(payment.from_address)
+                        : payment.purpose ? `for ${payment.purpose}` : ""}
+                    </span>
+                    <span className="muted">{formatFriendlyDate(payment.confirmed_at)}</span>
+                    <a className="scene-link" href={`https://stellar.expert/explorer/testnet/tx/${payment.tx_hash}`} target="_blank" rel="noopener noreferrer">
+                      View transaction
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : activity.length === 0 ? (
               <p className="muted" style={{ marginTop: 0 }}>No activity recorded in this browser yet.</p>
             ) : (
               <ul className="app-activity">
@@ -490,7 +665,7 @@ function PotPageInner() {
               <div className="app-meta-row">
                 <dt>Owner</dt>
                 <dd>
-                  You{" "}
+                  {memberName(state?.owner ?? pot?.parentPublicKey) ?? "You"}{" "}
                   <span className="mono" title={state?.owner ?? pot?.parentPublicKey}>
                     ({shortId(state?.owner ?? pot?.parentPublicKey ?? "")})
                   </span>
@@ -499,24 +674,93 @@ function PotPageInner() {
               <div className="app-meta-row">
                 <dt>Guardian</dt>
                 <dd>
-                  Second trusted adult{" "}
+                  {memberName(state?.guardian) ?? (joinedGuardian && state?.guardian === joinedGuardian.public_key ? joinedGuardian.display_name : "Second trusted adult")}{" "}
                   <span className="mono" title={state?.guardian ?? pot?.guardianPublicKey}>
                     ({shortId(state?.guardian ?? pot?.guardianPublicKey ?? "")})
                   </span>
                 </dd>
               </div>
+              {apiMembers
+                .filter((m) => m.public_key !== (state?.owner ?? pot?.parentPublicKey) && m.public_key !== state?.guardian && m.public_key !== joinedGuardian?.public_key)
+                .map((m) => (
+                  <div className="app-meta-row" key={m.public_key}>
+                    <dt>{m.role === "guardian" ? "Guardian" : "Member"}</dt>
+                    <dd>
+                      {m.display_name}{" "}
+                      <span className="mono" title={m.public_key}>({shortId(m.public_key)})</span>
+                    </dd>
+                  </div>
+                ))}
             </dl>
-            <div className="app-actions">
-              <button className="btn" type="button" onClick={() => void onInvite()}>
-                Invite someone
-              </button>
-              <CopyButton text={inviteLink} label="Copy invite link" />
-            </div>
-            <p className="muted" style={{ marginTop: 8 }}>
-              {inviteCopied
-                ? "Invite link copied. It opens this pot in a browser."
-                : "The invite link opens this pot. Keys stay in the browser that created the pot."}
-            </p>
+
+            {hasKeys && (
+              <>
+                <div className="app-actions">
+                  <button className="btn btn-primary" type="button" disabled={inviteBusy} onClick={() => void createGuardianInvite()}>
+                    {inviteBusy ? "Creating invite…" : "Invite a guardian"}
+                  </button>
+                  {inviteLinkText && <CopyButton text={inviteLinkText} label="Copy invite link" />}
+                </div>
+                {inviteLinkText && (
+                  <p className="app-status-text mono" style={{ marginTop: 8, overflowWrap: "anywhere" }}>{inviteLinkText}</p>
+                )}
+                {inviteError && <p className="app-status-text" role="alert">{inviteError}</p>}
+                <p className="muted" style={{ marginTop: 8 }}>
+                  {latestInvite
+                    ? latestInvite.status === "joined"
+                      ? "Your guardian has joined this pot."
+                      : latestInvite.status === "expired"
+                        ? "The last invite expired. Create a new one."
+                        : "Invite waiting — share the link with your guardian. It expires in 7 days."
+                    : "Share the link with your guardian. It expires in 7 days and can be used once."}
+                </p>
+
+                {joinedGuardian && !chainGuardianIsJoined && (
+                  <div style={{ marginTop: 12 }}>
+                    <p className="app-status-text" style={{ marginTop: 0 }}>
+                      {joinedGuardian.display_name} has joined. Make them the guardian on-chain next:
+                    </p>
+                    <div className="app-actions">
+                      <button className="btn" type="button" disabled={setGuardianBusy} onClick={() => void onSetGuardianOfficial(joinedGuardian.public_key)}>
+                        {setGuardianBusy ? "Updating guardian…" : "Make guardian official"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {setGuardianResult && <p className="app-status-text" style={{ marginTop: 8 }}>{setGuardianResult}</p>}
+
+                {joinedGuardian && chainGuardianIsJoined && (
+                  <div style={{ marginTop: 12 }}>
+                    <p className="app-status-text" style={{ marginTop: 0 }}>
+                      When {joinedGuardian.display_name} sends you their add-key transaction, paste it here:
+                    </p>
+                    <div className="app-field" style={{ maxWidth: "none" }}>
+                      <label htmlFor="guardian-tx-input">Guardian transaction</label>
+                      <textarea
+                        id="guardian-tx-input"
+                        rows={4}
+                        value={guardianTxInput}
+                        onChange={(e) => setGuardianTxInput(e.target.value)}
+                        style={{ fontFamily: "var(--font-mono), monospace", fontSize: 12 }}
+                      />
+                    </div>
+                    <div className="app-actions">
+                      <button className="btn" type="button" onClick={() => void onSignGuardianTx()}>
+                        Sign as owner
+                      </button>
+                      {ownerSignedTx && <CopyButton text={ownerSignedTx} label="Copy signed transaction" />}
+                    </div>
+                    {ownerSignedTx && (
+                      <p className="muted" style={{ marginTop: 8 }}>
+                        Send the signed transaction back to your guardian so they can finish adding their key.
+                      </p>
+                    )}
+                    {guardianTxError && <p className="app-status-text" role="alert">{guardianTxError}</p>}
+                  </div>
+                )}
+              </>
+            )}
+
           </section>
 
           {state && (

@@ -158,6 +158,20 @@ export default function NewPotPage() {
         guardianMlDsaSecretHex: created.guardianMlDsaSecretHex,
         opsEdSecret: created.opsEdSecret,
       });
+      // Register the pot in the shared index (labels only, no keys). Failures
+      // here never block the pot: the browser record above is still saved.
+      void fetch("/api/pots", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          potId: created.contractId,
+          name: trimmedName || "Family pot",
+          token: created.token,
+          tokenSacId: TOKEN_SAC[created.token],
+          createdAt: created.createdAt,
+          ownerPublicKey: created.parentPublicKey,
+        }),
+      }).catch(() => {});
       appendActivity(created.contractId, {
         label: "Pot created",
         amountUnits: null,

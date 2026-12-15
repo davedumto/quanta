@@ -12,6 +12,20 @@ vi.mock("lottie-react", () => ({
   Lottie: () => <span data-testid="tick-animation" />,
 }));
 
+vi.mock("@stellar/stellar-sdk", async (importOriginal) => {
+  const actual = (await importOriginal()) as any;
+  return {
+    ...actual,
+    Keypair: {
+      ...actual.Keypair,
+      fromSecret: () => ({
+        publicKey: () => "GA5O3WVZJSKKLJJ2K32E4UA4VCT5A7QIMLKH4WP4L6IKUEUVFDY4HCAM",
+        sign: () => new Uint8Array(64).fill(3),
+      }),
+    },
+  };
+});
+
 vi.mock("../lib/readPot", () => ({
   readPotState: (...args: unknown[]) => readPotStateMock(...args),
   readKeySlots: (...args: unknown[]) => readKeySlotsMock(...args),
@@ -103,6 +117,18 @@ describe("/app/pot/[id]", () => {
 
   it("shows the pot name, token, readable balance, actions, members and invite link when keys are in this browser", async () => {
     savePot(makeStored(POT_ID, { name: "School fees" }));
+    const inviteFetch = vi.fn(async (url: string) => {
+      const body = url.includes("/api/invites")
+        ? { token: "test-token-123", expiresAt: "2026-12-22T00:00:00.000Z" }
+        : {
+            pot: {},
+            members: [{ public_key: "GD2PWXR6WKZJIFQ5SWOCP4SFDHTAEAK3THC7H75IY6MDEVCNVIOBNOV7", role: "guardian", display_name: "Ada", joined_at: "2026-12-15T12:00:00.000Z" }],
+            invites: [],
+            payments: [],
+          };
+      return { ok: true, status: 200, json: async () => body } as any;
+    });
+    vi.stubGlobal("fetch", inviteFetch);
     readPotStateMock.mockResolvedValue({ ...POT, accumulator: BigInt(150000000) });
     readKeySlotsMock.mockResolvedValue([
       { id: 0, scheme: "Ed25519", purpose: "Ops", pubkeyHex: "bb".repeat(32), active: true, createdS: 1 },
@@ -127,15 +153,19 @@ describe("/app/pot/[id]", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Pay school fees" }));
     expect((screen.getByLabelText(/Amount \(XLM\)/i) as HTMLInputElement).value).toBe("15");
+    expect((screen.getByLabelText(/What is this payment for/i) as HTMLInputElement).value).toBe("School fees");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
-    // Members and the invite link (copies a link carrying the pot ID).
-    expect(screen.getByText(/Second trusted adult/i)).toBeTruthy();
+    // Members come from the shared index when available.
+    expect(await screen.findByText(/Ada/)).toBeTruthy();
+
+    // Creating an invite signs with the owner key and shows the one-time link.
     const writeText = vi.fn(async () => {});
     Object.assign(navigator, { clipboard: { writeText } });
-    fireEvent.click(screen.getByRole("button", { name: "Invite someone" }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining(`/app/pot/${POT_ID}`)));
-    expect(await screen.findByText(/invite link copied/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Invite a guardian" }));
+    expect(await screen.findByText(new RegExp(`/invite/test-token-123`))).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /copy invite link/i }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining("/invite/test-token-123")));
 
     // Technical detail stays behind the collapsed disclosure, in plain words.
     expect(screen.getByText("Technical details")).toBeTruthy();

@@ -56,6 +56,12 @@ export async function upsertPot(client: Client, pot: PotRow): Promise<PotRow> {
           ON CONFLICT(pot_id) DO NOTHING`,
     args: [pot.pot_id, pot.name, pot.token, pot.token_sac_id, pot.created_at, pot.owner_public_key],
   });
+  await client.execute({
+    sql: `INSERT INTO members (pot_id, public_key, role, display_name, joined_at)
+          VALUES (?, ?, 'owner', 'Owner', ?)
+          ON CONFLICT(pot_id, public_key) DO NOTHING`,
+    args: [pot.pot_id, pot.owner_public_key, pot.created_at],
+  });
   const existing = await getPot(client, pot.pot_id);
   if (!existing) throw new Error("Pot could not be stored.");
   return existing;
