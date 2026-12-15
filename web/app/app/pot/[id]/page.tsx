@@ -3,8 +3,15 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { readKeySlots, readPotState, type KeySlot, type PotState } from "../../../../lib/readPot";
-import { clearPot, loadPot, type StoredPot } from "../../../../lib/potStore";
+import { readKeySlots, readPotState, readTokenBalance, type KeySlot, type PotState } from "../../../../lib/readPot";
+import {
+  appendActivity,
+  clearPot,
+  loadActivity,
+  loadPot,
+  type PotActivity,
+  type StoredPot,
+} from "../../../../lib/potStore";
 import {
   FUND_AMOUNT_UNITS,
   SCHOOL_FEES_UNITS,
@@ -12,77 +19,41 @@ import {
   paySchoolFees,
   type ActionResult,
 } from "../../../../lib/potActions";
-import { baseUnitLabel, formatAmount, type TokenSymbol } from "../../../../lib/amounts";
+import { formatAmount, formatUnits, parseUnits, type TokenSymbol } from "../../../../lib/amounts";
+import { CopyButton, ShortIdWithCopy, formatFriendlyDate, shortId } from "../../ui";
 
-function ActionResultView({
-  title,
-  result,
-  token,
-  balanceLabel = "Balance",
-}: {
-  title: string;
-  result: ActionResult;
-  token: TokenSymbol | null;
-  balanceLabel?: string;
-}) {
+function ResultNote({ title, result }: { title: string; result: ActionResult }) {
   const tone = result.status === "SUCCESS" ? "app-success" : result.status === "FAILED" ? "app-error" : "";
   return (
-    <div className={`app-status ${tone}`} aria-live="polite" style={{ marginTop: 12 }}>
-      <p className="app-status-label" style={{ textTransform: "none" }}>
-        {result.submitted ? "Live on testnet." : "Simulation stopped — not submitted."}
-      </p>
-      <p className="app-status-text">
-        {title}: <strong>{result.status}</strong>
-        {result.error ? ` — ${result.error}` : ""}
+    <div className={`app-status ${tone}`} aria-live="polite">
+      <p className="app-status-text" style={{ margin: 0 }}>
+        {result.status === "SUCCESS"
+          ? `${title} — done. `
+          : result.submitted
+            ? `${title} — something went wrong. `
+            : `${title} — stopped before sending. `}
+        {result.error || ""}
       </p>
       {result.prep && (
-        <dl className="app-meta" style={{ marginTop: 10 }}>
-          <div className="app-meta-row">
-            <dt>{result.prep.label}</dt>
-            <dd className="mono">
-              {result.prep.hash} ·{" "}
-              <a className="scene-link" href={result.prep.explorer} target="_blank" rel="noopener noreferrer">
-                Open transaction
-              </a>
-            </dd>
-          </div>
-        </dl>
+        <p className="app-status-text" style={{ marginTop: 6 }}>
+          Before that: {result.prep.label}{" "}
+          <a className="scene-link" href={result.prep.explorer} target="_blank" rel="noopener noreferrer">
+            View on explorer
+          </a>
+        </p>
       )}
       {result.status === "SUCCESS" && result.hash && (
-        <dl className="app-meta" style={{ marginTop: 10 }}>
-          <div className="app-meta-row"><dt>Transaction hash</dt><dd className="mono">{result.hash}</dd></div>
-          <div className="app-meta-row">
-            <dt>Explorer</dt>
-            <dd>
-              <a className="scene-link" href={result.explorer} target="_blank" rel="noopener noreferrer">
-                Open transaction
-              </a>
-            </dd>
-          </div>
-          {result.balance !== undefined && (
-            <div className="app-meta-row">
-              <dt>{balanceLabel}</dt>
-              <dd className="mono">
-                {formatAmount(result.balance, token)} ({result.balance.toString()} {baseUnitLabel(token)})
-              </dd>
-            </div>
-          )}
-          {result.accumulator !== undefined && (
-            <div className="app-meta-row">
-              <dt>Pot used this period</dt>
-              <dd className="mono">
-                {formatAmount(result.accumulator, token)} ({result.accumulator.toString()} {baseUnitLabel(token)})
-              </dd>
-            </div>
-          )}
-          {result.schoolPublicKey && (
-            <div className="app-meta-row"><dt>School account (public)</dt><dd className="mono">{result.schoolPublicKey}</dd></div>
-          )}
-        </dl>
+        <p className="app-status-text" style={{ marginTop: 6 }}>
+          <a className="scene-link" href={result.explorer} target="_blank" rel="noopener noreferrer">
+            View transaction on explorer
+          </a>
+        </p>
       )}
     </div>
   );
 }
+
+type PanelKind = "fund" | "pay" | null;
 
 function PotPageInner() {
   const params = useParams<{ id: string }>();
@@ -92,15 +63,22 @@ function PotPageInner() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [pot, setPot] = useState<StoredPot | null>(null);
+  const [balance, setBalance] = useState<bigint | null>(null);
+  const [activity, setActivity] = useState<PotActivity[]>([]);
+  const [panel, setPanel] = useState<PanelKind>(null);
+  const [amountText, setAmountText] = useState("");
+  const [panelError, setPanelError] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearMessage, setClearMessage] = useState<string | null>(null);
   const [fundBusy, setFundBusy] = useState(false);
   const [payBusy, setPayBusy] = useState(false);
   const [fundResult, setFundResult] = useState<ActionResult | null>(null);
   const [payResult, setPayResult] = useState<ActionResult | null>(null);
+  const [inviteCopied, setInviteCopied] = useState(false);
 
   useEffect(() => {
     setPot(loadPot(id));
+    setActivity(loadActivity(id));
   }, [id]);
 
   useEffect(() => {
@@ -118,28 +96,80 @@ function PotPageInner() {
         } catch {
           if (!cancelled) setKeySlots([]);
         }
-      } catch (e: any) {
-        if (!cancelled) setError(e?.message || String(e));
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
+  const refreshBalance = async (record: StoredPot | null) => {
+    if (!record) return;
+    try {
+      setBalance(await readTokenBalance(record.contractId, record.tokenSacId));
+    } catch {
+      // Keep the last known balance; the action result still reports its own read.
+    }
+  };
+
+  useEffect(() => {
+    if (pot) void refreshBalance(pot);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pot?.contractId]);
+
   const token: TokenSymbol | null = pot?.token ?? null;
+  const busy = fundBusy || payBusy;
 
   const refreshState = async () => {
     try {
-      const read = await readPotState(id);
-      setState(read);
+      setState(await readPotState(id));
     } catch {
-      // Keep the last good read; the action receipt still reports what happened.
+      // Keep the last good read.
     }
+  };
+
+  const openPanel = (kind: Exclude<PanelKind, null>) => {
+    setPanel(kind);
+    setPanelError(null);
+    setAmountText(formatUnits(kind === "fund" ? FUND_AMOUNT_UNITS : SCHOOL_FEES_UNITS));
+  };
+
+  const parsePanelAmount = (): bigint | null => {
+    try {
+      const value = parseUnits(amountText);
+      if (value <= BigInt(0)) {
+        setPanelError("Enter an amount above zero.");
+        return null;
+      }
+      setPanelError(null);
+      return value;
+    } catch (e) {
+      setPanelError(e instanceof Error ? e.message : "Check the amount and try again.");
+      return null;
+    }
+  };
+
+  const recordActivity = (label: string, amount: bigint, result: ActionResult) => {
+    if (result.status !== "SUCCESS" || !result.hash || !result.explorer || !pot) return;
+    const next = appendActivity(id, {
+      label,
+      amountUnits: amount.toString(),
+      token: pot.token,
+      hash: result.hash,
+      explorer: result.explorer,
+      at: new Date().toISOString(),
+    });
+    setActivity(next);
   };
 
   const onFund = async () => {
     if (!pot || pot.contractId !== id) return;
+    const amount = parsePanelAmount();
+    if (amount === null) return;
     setFundBusy(true);
     setFundResult(null);
     const result = await fundPot({
@@ -147,14 +177,23 @@ function PotPageInner() {
       parentSecret: pot.parentSecret,
       token: pot.token,
       tokenSacId: pot.tokenSacId,
+      amountUnits: amount,
     });
     setFundResult(result);
-    if (result.status === "SUCCESS") await refreshState();
+    if (result.status === "SUCCESS") {
+      recordActivity("Added money", amount, result);
+      if (result.balance !== undefined) setBalance(result.balance);
+      setPanel(null);
+      await refreshState();
+      await refreshBalance(pot);
+    }
     setFundBusy(false);
   };
 
   const onPaySchoolFees = async () => {
     if (!pot || pot.contractId !== id) return;
+    const amount = parsePanelAmount();
+    if (amount === null) return;
     setPayBusy(true);
     setPayResult(null);
     const result = await paySchoolFees({
@@ -165,16 +204,18 @@ function PotPageInner() {
       mlSlotId: pot.mlSlotId,
       token: pot.token,
       tokenSacId: pot.tokenSacId,
+      amountUnits: amount,
     });
     setPayResult(result);
     if (result.status === "SUCCESS") {
-      // Show the value read from testnet right away, then reconcile with a full
-      // re-read of the pot (which may take a few RPC round trips).
+      recordActivity("Paid school fees", amount, result);
       if (result.accumulator !== undefined) {
         const accumulator = result.accumulator;
         setState((prev) => (prev ? { ...prev, accumulator } : prev));
       }
+      setPanel(null);
       await refreshState();
+      await refreshBalance(pot);
     }
     setPayBusy(false);
   };
@@ -182,6 +223,8 @@ function PotPageInner() {
   const onClearKeys = () => {
     const removed = clearPot(id);
     setPot(null);
+    setActivity([]);
+    setPanel(null);
     setConfirmClear(false);
     setFundResult(null);
     setPayResult(null);
@@ -189,6 +232,25 @@ function PotPageInner() {
       removed ? "Keys for this pot were removed from this browser." : "No keys for this pot were stored in this browser.",
     );
   };
+
+  const onInvite = async () => {
+    const link = `${window.location.origin}/app/pot/${id}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setInviteCopied(true);
+    } catch {
+      setInviteCopied(false);
+    }
+  };
+
+  const inviteLink = id
+    ? `${typeof window !== "undefined" ? window.location.origin : ""}/app/pot/${id}`
+    : "#";
+  const spent = state?.accumulator ?? BigInt(0);
+  const monthlyCap = state?.perPeriodCap ?? BigInt(0);
+  const meterPercent = monthlyCap > BigInt(0) ? Math.min(100, Number((spent * BigInt(10000)) / monthlyCap) / 100) : 0;
+  const secondKeySlot = keySlots.find((slot) => slot.scheme === "MlDsa65");
+  const hasKeys = !!pot && pot.contractId === id;
 
   return (
     <div className="demo-site app-site">
@@ -224,87 +286,56 @@ function PotPageInner() {
       <main className="app-main">
         <div className="container app-stack">
           <section className="app-card">
-            <p className="app-kicker">Family pot status</p>
-            <h1 className="app-title">Pot details</h1>
-            <p className="app-lead">Live read of this pot from Stellar testnet. No secrets shown.</p>
+            <p className="app-kicker">{token ? `${token} pot` : "Family pot"}</p>
+            <h1 className="app-title">{pot?.name ?? "Family pot"}</h1>
+            <p className="app-lead">
+              Pot ID: <ShortIdWithCopy id={id || "(missing)"} />{" "}
+              {id && (
+                <a className="scene-link" href={`https://stellar.expert/explorer/testnet/contract/${id}`} target="_blank" rel="noopener noreferrer">
+                  View on explorer
+                </a>
+              )}
+            </p>
 
-            <dl className="app-meta">
-              <div className="app-meta-row"><dt>Contract ID</dt><dd className="mono">{id || "(missing)"}</dd></div>
-              <div className="app-meta-row">
-                <dt>Token</dt>
-                <dd className="mono">
-                  {pot ? `${pot.token} · SAC ${pot.tokenSacId}` : "not recorded in this browser (no keys stored here)"}
-                </dd>
-              </div>
-              <div className="app-meta-row">
-                <dt>Contract (explorer)</dt>
-                <dd>
-                  {id ? (
-                    <a className="scene-link" href={`https://stellar.expert/explorer/testnet/contract/${id}`} target="_blank" rel="noopener noreferrer">
-                      Open contract
-                    </a>
-                  ) : "—"}
-                </dd>
-              </div>
-            </dl>
-
-            {loading && <p className="muted" style={{ marginTop: 14 }}>Reading pot from testnet...</p>}
+            {loading && <p className="muted" style={{ marginTop: 14 }}>Reading this pot…</p>}
             {error && (
               <div className="app-status app-error" aria-live="polite" style={{ marginTop: 14 }}>
-                <p className="app-status-label">Read error</p>
-                <p className="app-status-text">Error: {error}</p>
+                <p className="app-status-label">Could not read this pot</p>
+                <p className="app-status-text">{error}</p>
               </div>
             )}
 
             {state && !error && (
-              <dl className="app-meta" style={{ marginTop: 14 }}>
-                <div className="app-meta-row">
-                  <dt>Per-transaction cap</dt>
-                  <dd className="mono">
-                    {formatAmount(state.perTxCap, token)} ({state.perTxCap.toString()} {baseUnitLabel(token)})
-                  </dd>
+              <>
+                <p className="app-kicker" style={{ marginTop: 18 }}>Balance</p>
+                <p className="app-pot-balance" style={{ fontSize: 40 }}>
+                  {balance !== null ? formatAmount(balance, token) : token ? "…" : "Not available here"}
+                </p>
+
+                <p className="app-status-text" style={{ marginTop: 16 }}>
+                  <strong>Monthly limit:</strong> {formatAmount(spent, token)} of {formatAmount(monthlyCap, token)} used this month
+                </p>
+                <div
+                  className="app-meter"
+                  role="progressbar"
+                  aria-label="Monthly limit used"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(meterPercent)}
+                >
+                  <div className="app-meter-fill" style={{ width: `${meterPercent}%` }} />
                 </div>
-                <div className="app-meta-row">
-                  <dt>Period ceiling</dt>
-                  <dd className="mono">
-                    {formatAmount(state.perPeriodCap, token)} ({state.perPeriodCap.toString()} {baseUnitLabel(token)})
-                  </dd>
-                </div>
-                <div className="app-meta-row">
-                  <dt>Amount used (this period)</dt>
-                  <dd className="mono">
-                    {formatAmount(state.accumulator, token)} ({state.accumulator.toString()} {baseUnitLabel(token)})
-                  </dd>
-                </div>
-                <div className="app-meta-row">
-                  <dt>Period length</dt>
-                  <dd className="mono">{state.periodS.toString()} seconds ({(Number(state.periodS) / 3600).toString()} hours)</dd>
-                </div>
-                <div className="app-meta-row"><dt>Parent (owner)</dt><dd className="mono">{state.owner}</dd></div>
-                <div className="app-meta-row"><dt>Guardian (second trusted adult)</dt><dd className="mono">{state.guardian}</dd></div>
-                <div className="app-meta-row">
-                  <dt>Read source</dt>
-                  <dd className="mono">
-                    read from testnet, ledger {state.ledger}
-                    {state.closeTime ? ` (closeTime ${state.closeTime})` : ""}
-                  </dd>
-                </div>
-                {keySlots.length > 0 && (
-                  <div className="app-meta-row">
-                    <dt>Key slots (read back)</dt>
-                    <dd className="mono">
-                      {keySlots.map((slot) => `${slot.id}: ${slot.scheme} · ${slot.purpose} · active=${slot.active}`).join(" | ")}
-                    </dd>
-                  </div>
-                )}
-              </dl>
+                <p className="muted" style={{ marginTop: 6 }}>
+                  One payment can be up to {formatAmount(state.perTxCap, token)}.
+                </p>
+              </>
             )}
           </section>
 
           <section className="app-card">
             <p className="app-kicker">Actions</p>
-            <h2 style={{ margin: "8px 0 10px", fontFamily: "var(--font-display), Georgia, serif" }}>Fund and pay</h2>
-            {!pot || pot.contractId !== id ? (
+            <h2 style={{ margin: "8px 0 10px", fontFamily: "var(--font-display), Georgia, serif" }}>Add money or pay</h2>
+            {!hasKeys ? (
               <>
                 <p className="muted" style={{ marginTop: 0 }}>
                   Keys for this pot are not in this browser. Open this pot from the browser where you created it.
@@ -317,53 +348,176 @@ function PotPageInner() {
               </>
             ) : (
               <>
-                <p className="muted" style={{ marginTop: 0 }}>
-                  Keys for this pot are in this browser. They stay here and are never sent to a server.
-                </p>
-                <dl className="app-meta">
-                  <div className="app-meta-row"><dt>Token</dt><dd className="mono">{pot.token} · SAC {pot.tokenSacId}</dd></div>
-                  <div className="app-meta-row"><dt>Parent (public)</dt><dd className="mono">{pot.parentPublicKey}</dd></div>
-                  <div className="app-meta-row"><dt>Guardian Ed25519 (public)</dt><dd className="mono">{pot.guardianPublicKey}</dd></div>
-                  <div className="app-meta-row"><dt>Ops Ed25519 (public)</dt><dd className="mono">{pot.opsEdPublicKey}</dd></div>
-                  <div className="app-meta-row"><dt>Guardian ML-DSA-65 slot</dt><dd className="mono">slot {pot.mlSlotId}</dd></div>
-                </dl>
-
-                <div className="app-actions">
-                  <button className="btn btn-primary" type="button" onClick={onFund} disabled={fundBusy || payBusy}>
-                    {fundBusy ? "Funding pot..." : `Fund pot (${formatAmount(FUND_AMOUNT_UNITS, pot.token)})`}
+                <div className="app-actions" style={{ marginTop: 0 }}>
+                  <button className="btn btn-primary" type="button" disabled={busy} onClick={() => openPanel("fund")}>
+                    Add money
                   </button>
-                  <button className="btn" type="button" onClick={onPaySchoolFees} disabled={fundBusy || payBusy}>
-                    {payBusy ? "Paying school fees..." : `Pay school fees (${formatAmount(SCHOOL_FEES_UNITS, pot.token)})`}
-                  </button>
-                  <button className="btn" type="button" onClick={() => setConfirmClear(true)} disabled={fundBusy || payBusy || confirmClear}>
-                    Clear keys for this pot
+                  <button className="btn" type="button" disabled={busy} onClick={() => openPanel("pay")}>
+                    Pay school fees
                   </button>
                 </div>
 
-                {confirmClear && (
-                  <div className="app-status app-error" role="alert" style={{ marginTop: 12 }}>
-                    <p className="app-status-label">Confirm</p>
-                    <p className="app-status-text">
-                      Remove the keys for this pot from this browser? This cannot be undone.
-                    </p>
+                {panel && (
+                  <div className="app-panel" role="group" aria-label={panel === "fund" ? "Add money" : "Pay school fees"}>
+                    <h3 style={{ margin: 0, fontFamily: "var(--font-display), Georgia, serif" }}>
+                      {panel === "fund" ? "Add money" : "Pay school fees"}
+                    </h3>
+                    <div className="app-field" style={{ marginTop: 6 }}>
+                      <label htmlFor="action-amount">Amount ({token})</label>
+                      <input
+                        id="action-amount"
+                        type="text"
+                        inputMode="decimal"
+                        value={amountText}
+                        disabled={busy}
+                        onChange={(e) => setAmountText(e.target.value)}
+                      />
+                      <p className="app-field-hint">Network fee: a small amount, paid in XLM by your account, on top of this.</p>
+                    </div>
+                    {panelError && (
+                      <p className="app-status-text" role="alert" style={{ color: "inherit" }}>{panelError}</p>
+                    )}
                     <div className="app-actions">
-                      <button className="btn btn-primary" type="button" onClick={onClearKeys}>
-                        Yes, clear keys
+                      <button
+                        className="btn btn-primary"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void (panel === "fund" ? onFund() : onPaySchoolFees())}
+                      >
+                        {panel === "fund" ? (fundBusy ? "Adding money…" : "Confirm and send") : payBusy ? "Paying…" : "Confirm and send"}
                       </button>
-                      <button className="btn" type="button" onClick={() => setConfirmClear(false)}>
+                      <button className="btn" type="button" disabled={busy} onClick={() => setPanel(null)}>
                         Cancel
                       </button>
                     </div>
                   </div>
                 )}
 
-                {clearMessage && <p className="muted">{clearMessage}</p>}
-
-                {fundResult && <ActionResultView title="Fund pot" result={fundResult} token={pot.token} balanceLabel="Vault balance" />}
-                {payResult && <ActionResultView title="Pay school fees" result={payResult} token={pot.token} balanceLabel="School balance" />}
+                {fundResult && <ResultNote title="Added money" result={fundResult} />}
+                {payResult && <ResultNote title="Paid school fees" result={payResult} />}
               </>
             )}
           </section>
+
+          <section className="app-card">
+            <p className="app-kicker">History</p>
+            <h2 style={{ margin: "8px 0 10px", fontFamily: "var(--font-display), Georgia, serif" }}>Recent activity</h2>
+            {activity.length === 0 ? (
+              <p className="muted" style={{ marginTop: 0 }}>No activity recorded in this browser yet.</p>
+            ) : (
+              <ul className="app-activity">
+                {activity.map((entry) => (
+                  <li key={entry.id}>
+                    <strong>{entry.label}</strong>
+                    {entry.amountUnits !== null && <span>{formatAmount(BigInt(entry.amountUnits), entry.token)}</span>}
+                    <span className="muted">{formatFriendlyDate(entry.at)}</span>
+                    <a className="scene-link" href={entry.explorer} target="_blank" rel="noopener noreferrer">
+                      View transaction
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="app-card">
+            <p className="app-kicker">People</p>
+            <h2 style={{ margin: "8px 0 10px", fontFamily: "var(--font-display), Georgia, serif" }}>Members</h2>
+            <dl className="app-meta">
+              <div className="app-meta-row">
+                <dt>Owner</dt>
+                <dd>
+                  You{" "}
+                  <span className="mono" title={state?.owner ?? pot?.parentPublicKey}>
+                    ({shortId(state?.owner ?? pot?.parentPublicKey ?? "")})
+                  </span>
+                </dd>
+              </div>
+              <div className="app-meta-row">
+                <dt>Guardian</dt>
+                <dd>
+                  Second trusted adult{" "}
+                  <span className="mono" title={state?.guardian ?? pot?.guardianPublicKey}>
+                    ({shortId(state?.guardian ?? pot?.guardianPublicKey ?? "")})
+                  </span>
+                </dd>
+              </div>
+            </dl>
+            <div className="app-actions">
+              <button className="btn" type="button" onClick={() => void onInvite()}>
+                Invite someone
+              </button>
+              <CopyButton text={inviteLink} label="Copy invite link" />
+            </div>
+            <p className="muted" style={{ marginTop: 8 }}>
+              {inviteCopied
+                ? "Invite link copied. It opens this pot in a browser."
+                : "The invite link opens this pot. Keys stay in the browser that created the pot."}
+            </p>
+          </section>
+
+          {state && (
+            <details className="app-tech">
+              <summary>Technical details</summary>
+              <dl className="app-meta">
+                <div className="app-meta-row"><dt>Pot ID</dt><dd className="mono">{id}</dd></div>
+                {pot && <div className="app-meta-row"><dt>Token contract</dt><dd className="mono">{pot.tokenSacId}</dd></div>}
+                <div className="app-meta-row">
+                  <dt>Per-payment limit</dt>
+                  <dd className="mono">{formatAmount(state.perTxCap, token)} ({state.perTxCap.toString()} base units)</dd>
+                </div>
+                <div className="app-meta-row">
+                  <dt>Monthly limit</dt>
+                  <dd className="mono">{formatAmount(state.perPeriodCap, token)} ({state.perPeriodCap.toString()} base units)</dd>
+                </div>
+                <div className="app-meta-row">
+                  <dt>Used this month</dt>
+                  <dd className="mono">{formatAmount(state.accumulator, token)} ({state.accumulator.toString()} base units)</dd>
+                </div>
+                <div className="app-meta-row">
+                  <dt>Limit period</dt>
+                  <dd className="mono">{state.periodS.toString()} seconds ({(Number(state.periodS) / 3600).toString()} hours)</dd>
+                </div>
+                <div className="app-meta-row"><dt>Owner address</dt><dd className="mono">{state.owner}</dd></div>
+                <div className="app-meta-row"><dt>Guardian address</dt><dd className="mono">{state.guardian}</dd></div>
+                {secondKeySlot && (
+                  <div className="app-meta-row">
+                    <dt>Second key</dt>
+                    <dd className="mono">slot {secondKeySlot.id}, post-quantum key, active={String(secondKeySlot.active)}</dd>
+                  </div>
+                )}
+                <div className="app-meta-row">
+                  <dt>Read from</dt>
+                  <dd className="mono">Stellar testnet, ledger {state.ledger}{state.closeTime ? ` (close time ${state.closeTime})` : ""}</dd>
+                </div>
+              </dl>
+
+              {hasKeys && (
+                <div style={{ marginTop: 14 }}>
+                  {!confirmClear ? (
+                    <button className="btn" type="button" disabled={busy} onClick={() => setConfirmClear(true)}>
+                      Remove keys from this browser
+                    </button>
+                  ) : (
+                    <div className="app-status app-error" role="alert">
+                      <p className="app-status-text" style={{ marginTop: 0 }}>
+                        Remove the keys for this pot from this browser? This cannot be undone.
+                      </p>
+                      <div className="app-actions">
+                        <button className="btn btn-primary" type="button" onClick={onClearKeys}>
+                          Yes, remove keys
+                        </button>
+                        <button className="btn" type="button" onClick={() => setConfirmClear(false)}>
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {clearMessage && <p className="muted">{clearMessage}</p>}
+                </div>
+              )}
+            </details>
+          )}
         </div>
       </main>
 
