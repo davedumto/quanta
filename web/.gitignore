@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local database and env files (allow the example template)
+local.db
+.env*
+!.env.example
