@@ -67,17 +67,18 @@ export async function generateGuardianKeys(): Promise<GeneratedGuardianKeys> {
 function authEntryAddress(entry: any): string | null {
   try {
     const creds = typeof entry.credentials === "function" ? entry.credentials() : entry.credentials;
-    const credType = creds?.switch?.().name ?? creds?.type;
-    if (credType !== "sorobanCredentialsAddress") return null;
-    const address = typeof creds.address === "function" ? creds.address() : creds.address;
-    const scAddr = typeof address.address === "function" ? address.address() : address.address;
-    const scType = scAddr?.switch?.().name ?? scAddr?.type;
-    if (scType !== "scAddressTypeAccount") return null;
-    const accountId = typeof scAddr.accountId === "function" ? scAddr.accountId() : scAddr.accountId;
-    const ed = accountId?.ed25519?.value ?? accountId?.ed25519?.() ?? accountId?.ed25519;
-    if (!ed) return null;
-    const bytes = ed instanceof Uint8Array ? ed : Uint8Array.from(ed);
-    return StrKey.encodeEd25519PublicKey(bytes as unknown as Buffer);
+    if (!creds) return null;
+    const candidates: any[] = [];
+    const raw = typeof creds.address === "function" ? creds.address() : creds.address;
+    if (raw) candidates.push(raw);
+    const nested = raw && typeof raw.address === "function" ? raw.address() : raw?.address;
+    if (nested) candidates.push(nested);
+    if (raw && typeof raw === "object" && "address" in raw) candidates.push(raw.address);
+    for (const c of candidates) {
+      try { return Address.fromScVal(c).toString(); } catch {}
+      try { return Address.fromScAddress(c).toString(); } catch {}
+    }
+    return null;
   } catch {
     return null;
   }
@@ -157,10 +158,14 @@ export async function signAuthEntryForSigner(txXdr: string, signer: Keypair): Pr
   const latest = await server.getLatestLedger();
   const validUntil = Number((latest as any).sequence ?? 0) + 100;
   const parsed = TransactionBuilder.fromXDR(txXdr, Networks.TESTNET) as any;
-  const entries = parsed.operations[0].func.invokeContract().auth();
+  const invokeArgs = parsed.operations[0].func.invokeContract();
+  const fromArgs = (typeof invokeArgs.auth === "function" ? invokeArgs.auth() : invokeArgs.auth) ?? [];
+  const fromOp = parsed.operations[0].auth ?? [];
+  const entries = fromArgs.length > 0 ? fromArgs : fromOp;
   const signed = await signedAuthEntries(entries, signer, validUntil);
   if (!signed.some((entry) => authEntryAddress(entry) === signer.publicKey())) {
-    throw new Error("No auth entry for this signer was found in the transaction.");
+    const found = entries.map((entry: any) => authEntryAddress(entry) ?? "unknown").join(", ");
+    throw new Error(`No auth entry for this signer (${signer.publicKey()}) was found in the transaction. Entries found for: ${found || "none"}`);
   }
   return rebuildWithAuth(parsed, signed).toXDR();
 }
