@@ -53,3 +53,8 @@
 .app-panel { border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: var(--page-bg); margin-top: 14px; display: grid; gap: 6px; }
 details.app-tech { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--page-bg); margin-top: 14px; }
 details.app-tech summary { cursor: pointer; font-weight: 600; }
+.app-pot-scene { width: 100%; min-height: 320px; }
+.app-pot-scene canvas { cursor: grab; }
+.app-pot-scene canvas:active { cursor: grabbing; }
+.app-pot-fallback { border: 1px solid var(--line); border-radius: 12px; padding: 18px; background: var(--page-bg); display: grid; gap: 8px; align-content: center; min-height: 180px; }
+.app-tick { width: 28px; height: 28px; flex: none; display: inline-block; vertical-align: middle; }
