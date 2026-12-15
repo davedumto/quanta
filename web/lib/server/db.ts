@@ -67,10 +67,23 @@ CREATE TABLE IF NOT EXISTS pending_payments (
   approved_by TEXT,
   approved_at TEXT,
   tx_hash TEXT,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  recipient_public_key TEXT,
+  payload_hex TEXT,
+  guardian_ml_sig_hex TEXT,
+  guardian_ml_slot_id INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS idx_pending_pot ON pending_payments(pot_id);
+
+-- Columns added for guardian-signed over-limit payments (idempotent for
+-- fresh databases via the CREATE above; ALTERs below apply to existing ones
+-- and are tolerated by the migration runner when already present).
+ALTER TABLE pending_payments ADD COLUMN recipient_public_key TEXT;
+ALTER TABLE pending_payments ADD COLUMN payload_hex TEXT;
+ALTER TABLE pending_payments ADD COLUMN guardian_ml_sig_hex TEXT;
+ALTER TABLE pending_payments ADD COLUMN guardian_ml_slot_id INTEGER;
+
 
 `;
 
@@ -86,5 +99,18 @@ export function getDb(): Client {
 
 /** Applies the idempotent migration. Safe to call repeatedly. */
 export async function runMigration(client: Client = getDb()): Promise<void> {
-  await client.executeMultiple(MIGRATION_SQL);
+  // Statement-by-statement so ADD COLUMN migrations stay idempotent on
+  // databases that already have the columns.
+  const withoutComments = MIGRATION_SQL.split("\n")
+    .filter((line) => !line.trim().startsWith("--"))
+    .join("\n");
+  for (const statement of withoutComments.split(";")) {
+    const trimmed = statement.trim();
+    if (!trimmed) continue;
+    try {
+      await client.execute(trimmed);
+    } catch (error) {
+      if (!/duplicate column/i.test(error instanceof Error ? error.message : String(error))) throw error;
+    }
+  }
 }

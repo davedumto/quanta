@@ -18,19 +18,23 @@ export async function POST(
   } catch {
     return bad("Request body must be JSON.");
   }
-  const { approverPublicKey, nonce, timestamp, signature } = (body ?? {}) as Record<string, unknown>;
+  const { approverPublicKey, mlSignatureHex, mlSlotId, nonce, timestamp, signature } = (body ?? {}) as Record<string, unknown>;
   if (typeof approverPublicKey !== "string" || !StrKey.isValidEd25519PublicKey(approverPublicKey)) {
     return bad("A valid approver public key is required.");
   }
   if (typeof nonce !== "string" || !nonce) return bad("nonce is required.");
   if (typeof timestamp !== "number" || !Number.isFinite(timestamp)) return bad("timestamp is required.");
   if (typeof signature !== "string" || !signature) return bad("signature is required.");
+  if (typeof mlSignatureHex !== "string" || !/^[0-9a-fA-F]{6618}$/.test(mlSignatureHex)) return bad("mlSignatureHex must be the guardian ML-DSA signature as hex.");
+  if (typeof mlSlotId !== "number" || !Number.isInteger(mlSlotId) || mlSlotId < 0) return bad("mlSlotId is required.");
 
   const client = getDb();
   await runMigration(client);
   const result = await approvePendingPayment(client, {
     pendingId,
     approverPublicKey,
+    guardianMlSigHex: mlSignatureHex.toLowerCase(),
+    guardianMlSlotId: mlSlotId,
     nonce,
     timestamp,
     signatureBase64: signature,

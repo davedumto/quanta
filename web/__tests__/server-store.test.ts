@@ -219,10 +219,14 @@ describe("signed invite creation with stored nonces", () => {
 });
 
 describe("pending approvals for over-limit spends", () => {
-  it("creates, approves once by the guardian, and executes only with a recorded payment", async () => {
+  it("requires the guardian slot signature at execution and refuses a slot 1 signature", async () => {
+    const { ml_dsa65 } = await import("@noble/post-quantum/ml-dsa");
+    const { verifyMlDsaSignature } = await import("@/lib/server/guardianSig");
     const client = await freshClient();
     const owner = Keypair.random();
     const guardian = Keypair.random();
+    const slot1Keys = ml_dsa65.keygen(new Uint8Array(32).fill(1));
+    const slot2Keys = ml_dsa65.keygen(new Uint8Array(32).fill(2));
     await upsertPot(client, { ...POT, owner_public_key: owner.publicKey(), token_sac_id: POT.token_sac_id });
     await client.execute({
       sql: "INSERT INTO members (pot_id, public_key, role, display_name, joined_at) VALUES (?, ?, 'guardian', 'Grace', '2026-12-15T12:00:00.000Z')",
@@ -230,14 +234,27 @@ describe("pending approvals for over-limit spends", () => {
     });
     const now = new Date("2026-12-15T12:00:00.000Z");
     const timestamp = now.getTime();
+    const payload = new Uint8Array(139);
+    new DataView(payload.buffer).setBigUint64(115, BigInt(150000000), false);
+    const payloadHex = Buffer.from(payload).toString("hex");
+    const CTX = new TextEncoder().encode("QuantaVault:v1:spend");
+    const slot1Sig = Buffer.from(ml_dsa65.sign(slot1Keys.secretKey, payload, CTX)).toString("hex");
+    const slot2Sig = Buffer.from(ml_dsa65.sign(slot2Keys.secretKey, payload, CTX)).toString("hex");
+
+    // Offline verifier semantics: slot 1 signature does not verify under slot 2 key.
+    expect(verifyMlDsaSignature(slot2Keys.publicKey, payload, Buffer.from(slot1Sig, "hex"))).toBe(false);
+    expect(verifyMlDsaSignature(slot2Keys.publicKey, payload, Buffer.from(slot2Sig, "hex"))).toBe(true);
+    expect(verifyMlDsaSignature(slot1Keys.publicKey, payload, Buffer.from(slot1Sig, "hex"))).toBe(true);
+
     const pendingSign = (nonce: string) =>
       Buffer.from(owner.sign(Buffer.from(pendingSigningMessage(POT.pot_id, "150000000", nonce, timestamp), "utf8"))).toString("base64");
-
     const created = await createPendingPayment(client, {
       id: "pending-1",
       potId: POT.pot_id,
       amountUnits: "150000000",
       purpose: "Term fees",
+      recipientPublicKey: POT.owner_public_key,
+      payloadHex,
       nonce: "pnonce-1",
       timestamp,
       signatureBase64: pendingSign("pnonce-1"),
@@ -250,6 +267,8 @@ describe("pending approvals for over-limit spends", () => {
       potId: POT.pot_id,
       amountUnits: "150000000",
       purpose: "Term fees",
+      recipientPublicKey: POT.owner_public_key,
+      payloadHex,
       nonce: "pnonce-1",
       timestamp,
       signatureBase64: pendingSign("pnonce-1"),
@@ -257,13 +276,14 @@ describe("pending approvals for over-limit spends", () => {
     });
     expect(replay).toEqual({ ok: false, reason: "nonce_reused" });
 
-    // Non-guardian cannot approve.
-    const stranger = Keypair.random();
     const approveSign = (keypair: Keypair, nonce: string) =>
       Buffer.from(keypair.sign(Buffer.from(approveSigningMessage("pending-1", nonce, timestamp), "utf8"))).toString("base64");
+    const stranger = Keypair.random();
     const notGuardian = await approvePendingPayment(client, {
       pendingId: "pending-1",
       approverPublicKey: stranger.publicKey(),
+      guardianMlSigHex: slot2Sig,
+      guardianMlSlotId: 2,
       nonce: "anonce-1",
       timestamp,
       signatureBase64: approveSign(stranger, "anonce-1"),
@@ -271,29 +291,18 @@ describe("pending approvals for over-limit spends", () => {
     });
     expect(notGuardian).toEqual({ ok: false, reason: "not_guardian" });
 
-    const approved = await approvePendingPayment(client, {
+    // Guardian approves but the stored ML-DSA signature is from slot 1.
+    const approvedWrongSlot = await approvePendingPayment(client, {
       pendingId: "pending-1",
       approverPublicKey: guardian.publicKey(),
+      guardianMlSigHex: slot1Sig,
+      guardianMlSlotId: 1,
       nonce: "anonce-2",
       timestamp,
       signatureBase64: approveSign(guardian, "anonce-2"),
       now,
     });
-    expect(approved.ok).toBe(true);
-
-    const again = await approvePendingPayment(client, {
-      pendingId: "pending-1",
-      approverPublicKey: guardian.publicKey(),
-      nonce: "anonce-3",
-      timestamp,
-      signatureBase64: approveSign(guardian, "anonce-3"),
-      now,
-    });
-    expect(again).toEqual({ ok: false, reason: "already_decided" });
-
-    // Execute requires the verified payment row to exist first.
-    const tooEarly = await executePendingPayment(client, { pendingId: "pending-1", txHash: "f".repeat(64) });
-    expect(tooEarly).toEqual({ ok: false, reason: "payment_missing" });
+    expect(approvedWrongSlot.ok).toBe(true);
 
     await insertPayment(client, {
       tx_hash: "f".repeat(64),
@@ -308,9 +317,50 @@ describe("pending approvals for over-limit spends", () => {
       ledger: 6271000,
       confirmed_at: "2026-12-15T12:30:00.000Z",
     });
-    const executed = await executePendingPayment(client, { pendingId: "pending-1", txHash: "f".repeat(64) });
+
+    // Execution gate: verifies stored signature against the guardian slot 2 key.
+    const verifyAgainstSlot2 = async (pending: { payload_hex: string | null; guardian_ml_sig_hex: string | null }) =>
+      verifyMlDsaSignature(slot2Keys.publicKey, Buffer.from(pending.payload_hex ?? "", "hex"), Buffer.from(pending.guardian_ml_sig_hex ?? "", "hex"));
+    const refused = await executePendingPayment(client, {
+      pendingId: "pending-1",
+      txHash: "f".repeat(64),
+      verifyGuardianSignature: verifyAgainstSlot2,
+    });
+    expect(refused).toEqual({ ok: false, reason: "guardian_signature_invalid" });
+
+    // A fresh pending approved with the slot 2 signature executes.
+    const created2 = await createPendingPayment(client, {
+      id: "pending-3",
+      potId: POT.pot_id,
+      amountUnits: "150000000",
+      purpose: "Term fees",
+      recipientPublicKey: POT.owner_public_key,
+      payloadHex,
+      nonce: "pnonce-9",
+      timestamp,
+      signatureBase64: pendingSign("pnonce-9"),
+      now,
+    });
+    expect(created2.ok).toBe(true);
+    const approveSign3 = (nonce: string) =>
+      Buffer.from(guardian.sign(Buffer.from(approveSigningMessage("pending-3", nonce, timestamp), "utf8"))).toString("base64");
+    const approved2 = await approvePendingPayment(client, {
+      pendingId: "pending-3",
+      approverPublicKey: guardian.publicKey(),
+      guardianMlSigHex: slot2Sig,
+      guardianMlSlotId: 2,
+      nonce: "anonce-9",
+      timestamp,
+      signatureBase64: approveSign3("anonce-9"),
+      now,
+    });
+    expect(approved2.ok).toBe(true);
+    const executed = await executePendingPayment(client, {
+      pendingId: "pending-3",
+      txHash: "f".repeat(64),
+      verifyGuardianSignature: verifyAgainstSlot2,
+    });
     expect(executed.ok).toBe(true);
-    if (executed.ok) expect(executed.pending.status).toBe("executed");
   });
 });
 

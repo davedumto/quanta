@@ -14,20 +14,24 @@ export async function POST(request: Request) {
   } catch {
     return bad("Request body must be JSON.");
   }
-  const { potId, amountUnits, purpose, nonce, timestamp, signature } = (body ?? {}) as Record<string, unknown>;
+  const { potId, amountUnits, purpose, recipientPublicKey, payloadHex, nonce, timestamp, signature, id } = (body ?? {}) as Record<string, unknown>;
   if (typeof potId !== "string" || !potId) return bad("potId is required.");
   if (typeof amountUnits !== "string" || !amountUnits) return bad("amountUnits is required.");
   if (typeof nonce !== "string" || !nonce) return bad("nonce is required.");
   if (typeof timestamp !== "number" || !Number.isFinite(timestamp)) return bad("timestamp is required.");
   if (typeof signature !== "string" || !signature) return bad("signature is required.");
+  if (typeof recipientPublicKey !== "string" || !recipientPublicKey.startsWith("G")) return bad("recipientPublicKey is required.");
+  if (typeof payloadHex !== "string" || !/^[0-9a-fA-F]{278}$/.test(payloadHex)) return bad("payloadHex must be the 139-byte spend payload as hex.");
 
   const client = getDb();
   await runMigration(client);
   const result = await createPendingPayment(client, {
-    id: randomUUID(),
+    id: typeof id === "string" && id ? id : randomUUID(),
     potId,
     amountUnits,
     purpose: typeof purpose === "string" && purpose.trim() ? purpose.trim().slice(0, 120) : null,
+    recipientPublicKey,
+    payloadHex: payloadHex.toLowerCase(),
     nonce,
     timestamp,
     signatureBase64: signature,

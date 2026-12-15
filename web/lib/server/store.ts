@@ -289,6 +289,10 @@ export type PendingRow = {
   approved_at: string | null;
   tx_hash: string | null;
   created_at: string;
+  recipient_public_key: string | null;
+  payload_hex: string | null;
+  guardian_ml_sig_hex: string | null;
+  guardian_ml_slot_id: number | null;
 };
 
 export async function listPendingPayments(client: Client, potId: string): Promise<PendingRow[]> {
@@ -310,6 +314,8 @@ export async function createPendingPayment(
     potId: string;
     amountUnits: string;
     purpose: string | null;
+    recipientPublicKey: string;
+    payloadHex: string;
     nonce: string;
     timestamp: number;
     signatureBase64: string;
@@ -351,9 +357,9 @@ export async function createPendingPayment(
       args: [params.nonce, pot.owner_public_key, createdAt, createdAt],
     });
     await tx.execute({
-      sql: `INSERT INTO pending_payments (id, pot_id, amount_units, token, purpose, requested_by, status, approved_by, approved_at, tx_hash, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, NULL, ?)`,
-      args: [params.id, params.potId, params.amountUnits, pot.token, params.purpose, pot.owner_public_key, createdAt],
+      sql: `INSERT INTO pending_payments (id, pot_id, amount_units, token, purpose, requested_by, status, approved_by, approved_at, tx_hash, created_at, recipient_public_key, payload_hex)
+            VALUES (?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, NULL, ?, ?, ?)`,
+      args: [params.id, params.potId, params.amountUnits, pot.token, params.purpose, pot.owner_public_key, createdAt, params.recipientPublicKey, params.payloadHex],
     });
     await tx.commit();
   } catch (e) {
@@ -374,6 +380,8 @@ export async function approvePendingPayment(
   params: {
     pendingId: string;
     approverPublicKey: string;
+    guardianMlSigHex: string;
+    guardianMlSlotId: number;
     nonce: string;
     timestamp: number;
     signatureBase64: string;
@@ -417,8 +425,8 @@ export async function approvePendingPayment(
       args: [params.nonce, params.approverPublicKey, approvedAt, approvedAt],
     });
     await tx.execute({
-      sql: "UPDATE pending_payments SET status = 'approved', approved_by = ?, approved_at = ? WHERE id = ?",
-      args: [params.approverPublicKey, approvedAt, params.pendingId],
+      sql: "UPDATE pending_payments SET status = 'approved', approved_by = ?, approved_at = ?, guardian_ml_sig_hex = ?, guardian_ml_slot_id = ? WHERE id = ?",
+      args: [params.approverPublicKey, approvedAt, params.guardianMlSigHex, params.guardianMlSlotId, params.pendingId],
     });
     await tx.commit();
   } catch (e) {
@@ -432,16 +440,28 @@ export async function approvePendingPayment(
 
 export type ExecutePendingResult =
   | { ok: true; pending: PendingRow }
-  | { ok: false; reason: "not_found" | "not_approved" | "payment_missing" };
+  | { ok: false; reason: "not_found" | "not_approved" | "payment_missing" | "guardian_signature_missing" | "guardian_signature_invalid" };
 
 export async function executePendingPayment(
   client: Client,
-  params: { pendingId: string; txHash: string },
+  params: {
+    pendingId: string;
+    txHash: string;
+    /** Verifies the stored guardian ML-DSA signature against the slot key. */
+    verifyGuardianSignature?: (pending: PendingRow) => Promise<boolean>;
+  },
 ): Promise<ExecutePendingResult> {
   const found = await client.execute({ sql: "SELECT * FROM pending_payments WHERE id = ?", args: [params.pendingId] });
   const pending = rows<PendingRow>(found)[0];
   if (!pending) return { ok: false, reason: "not_found" };
   if (pending.status !== "approved") return { ok: false, reason: "not_approved" };
+  if (!pending.guardian_ml_sig_hex || pending.guardian_ml_slot_id === null || !pending.payload_hex) {
+    return { ok: false, reason: "guardian_signature_missing" };
+  }
+  if (params.verifyGuardianSignature) {
+    const valid = await params.verifyGuardianSignature(pending);
+    if (!valid) return { ok: false, reason: "guardian_signature_invalid" };
+  }
   const payment = await client.execute({
     sql: "SELECT tx_hash FROM payments WHERE tx_hash = ? AND pot_id = ? AND kind = 'spend'",
     args: [params.txHash.toLowerCase(), pending.pot_id],
