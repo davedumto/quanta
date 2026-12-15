@@ -14,8 +14,8 @@ export const POT_MODEL_URL = "/models/old_pot.glb";
 
 /** Model-local bounds, measured from the GLB (base at y=0, top at ~6.07). */
 const MODEL_HEIGHT = 6.068;
-const MODEL_BASE_Y = 0.1;
-const LIQUID_RADIUS = 2.05;
+/** The pot is closed, so the fill gauge is a translucent sleeve around it. */
+const GAUGE_RADIUS = 3.18;
 
 /** Which ambient motion the scene may run. Dragging always works. */
 export function sceneMotionSettings(reducedMotion: boolean) {
@@ -68,15 +68,15 @@ class SceneErrorBoundary extends Component<{ children: ReactNode; fallback: Reac
 
 function PotModel({ fraction }: { fraction: number }) {
   const { scene } = useGLTF(POT_MODEL_URL);
-  const liquidHeight = Math.max(0.02, MODEL_HEIGHT * fraction * 0.92);
-  const showLiquid = fraction > 0.01;
+  const gaugeHeight = Math.max(0.02, MODEL_HEIGHT * fraction * 0.95);
+  const showGauge = fraction > 0.01;
   return (
     <group position={[0, -1.55, 0]} scale={0.55}>
       <primitive object={scene} />
-      {showLiquid && (
-        <mesh position={[0, MODEL_BASE_Y + liquidHeight / 2, 0]}>
-          <cylinderGeometry args={[LIQUID_RADIUS, LIQUID_RADIUS * 0.92, liquidHeight, 40]} />
-          <meshStandardMaterial color="#b08954" roughness={0.35} metalness={0.1} />
+      {showGauge && (
+        <mesh position={[0, gaugeHeight / 2, 0]}>
+          <cylinderGeometry args={[GAUGE_RADIUS, GAUGE_RADIUS, gaugeHeight, 48, 1, true]} />
+          <meshStandardMaterial color="#b08954" roughness={0.4} metalness={0.1} transparent opacity={0.45} depthWrite={false} side={2} />
         </mesh>
       )}
     </group>
@@ -108,6 +108,7 @@ export default function PotScene({ name, balanceLabel, fillFraction: fractionInp
         aria-label={`${name} pot, ${balanceLabel}. Drag to turn the pot.`}
         data-testid="pot-scene"
       >
+       <Suspense fallback={fallback}>
         <Canvas
           camera={{ position: [0, 1.6, 8.5], fov: 40 }}
           dpr={[1, 2]}
@@ -117,7 +118,6 @@ export default function PotScene({ name, balanceLabel, fillFraction: fractionInp
           <ambientLight intensity={0.9} />
           <directionalLight position={[4, 6, 4]} intensity={1.4} />
           <directionalLight position={[-4, 3, -2]} intensity={0.5} />
-          <Suspense fallback={null}>
             <Float
               enabled={settings.float}
               speed={1.4}
@@ -127,7 +127,6 @@ export default function PotScene({ name, balanceLabel, fillFraction: fractionInp
             >
               <PotModel fraction={fraction} />
             </Float>
-          </Suspense>
           <OrbitControls
             enablePan={false}
             enableZoom={false}
@@ -137,6 +136,7 @@ export default function PotScene({ name, balanceLabel, fillFraction: fractionInp
             maxPolarAngle={Math.PI / 1.7}
           />
         </Canvas>
+       </Suspense>
       </div>
     </SceneErrorBoundary>
   );
