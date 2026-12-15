@@ -55,24 +55,45 @@ describe("/app/new", () => {
     window.localStorage.clear();
   });
 
+  async function goToStep3() {
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    await screen.findByText(/contract allows up to 10/i);
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  }
+
   it("shows the browser-only keys warning before any key is made", async () => {
     render(<NewPotPage />);
     expect(screen.getAllByText(POT_KEYS_WARNING).length).toBeGreaterThan(0);
     expect(window.localStorage.length).toBe(0);
-    await screen.findByText(/read from testnet reference contract/i);
-    expect(screen.getByRole("button", { name: /create pot/i })).toBeTruthy();
+    expect(screen.getByText(/Step 1: Name and token/i)).toBeTruthy();
+    expect(screen.getByText(/Step 2: Limits/i)).toBeTruthy();
     expect(screen.getByText("Testnet only. Not audited. No real funds held.")).toBeTruthy();
+    // Nothing has been stored yet.
+    expect(window.localStorage.length).toBe(0);
   });
 
-  it("reads caps from the reference contract and shows them", async () => {
+  it("shows the limits in plain words on the Limits step, bounded by the contract limits", async () => {
     render(<NewPotPage />);
-    expect(await screen.findByText(/10 XLM \(100000000 stroops\)/i)).toBeTruthy();
-    expect(screen.getByText(/30 XLM \(300000000 stroops\)/i)).toBeTruthy();
-    expect(screen.getByText(/86400 seconds/i)).toBeTruthy();
-    expect(screen.getByText(/read from testnet reference contract CAJBD4JE/i)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    expect(await screen.findByText(/Up to 10 XLM per payment/i)).toBeTruthy();
+    expect(screen.getByText(/contract allows up to 10 XLM/i)).toBeTruthy();
+    expect(screen.getByText(/Up to 30 XLM per month/i)).toBeTruthy();
+    expect(screen.getByLabelText(/Most for one payment/i)).toBeTruthy();
+    expect(screen.getByLabelText(/Most in one month/i)).toBeTruthy();
+    expect(document.body.textContent).not.toContain("stroops");
   });
 
-  it("creates a pot, shows each transaction hash with an explorer link and stores keys locally", async () => {
+  it("refuses a limit above the contract maximum before creating anything", async () => {
+    render(<NewPotPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    await screen.findByText(/contract allows up to 10 XLM/i);
+    fireEvent.change(screen.getByLabelText(/Most for one payment/i), { target: { value: "11" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText(/one payment can be at most 10 XLM/i)).toBeTruthy();
+    expect(createPotMock).not.toHaveBeenCalled();
+  });
+
+  it("creates a pot through the three steps, shows Done lines with explorer links and stores keys locally", async () => {
     createPotMock.mockImplementation(async ({ onProgress }: { onProgress?: (p: unknown) => void }) => {
       onProgress?.({
         step: "deploy",
@@ -104,23 +125,37 @@ describe("/app/new", () => {
     vi.stubGlobal("fetch", fetchSpy);
 
     render(<NewPotPage />);
-    await screen.findByText(/read from testnet reference contract/i);
-    fireEvent.click(screen.getByRole("button", { name: /create pot/i }));
+    fireEvent.change(await screen.findByLabelText("Pot name"), { target: { value: "School fees" } });
+    await goToStep3();
+    fireEvent.click(screen.getByRole("button", { name: "Create pot" }));
 
-    await screen.findByText(CONTRACT_ID);
-    expect(screen.getAllByText(DEPLOY_HASH).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(INIT_HASH).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(ADD_SLOT_HASH).length).toBeGreaterThan(0);
-    expect(screen.getByText(/slot 1, active, verified by read-back/i)).toBeTruthy();
+    expect(await screen.findByText(/School fees is ready/i)).toBeTruthy();
     expect(screen.getByText(/keys for this pot are saved in this browser/i)).toBeTruthy();
+
+    // One progress line per stage; each Done line links to its transaction.
+    expect(screen.getByTestId("progress-creating")).toBeTruthy();
+    expect(screen.getByText(/Creating the pot/i)).toBeTruthy();
+    expect(screen.getByText(/Setting up the vault/i)).toBeTruthy();
+    expect(screen.getByText(/Adding the second key/i)).toBeTruthy();
+    expect(screen.getAllByText(/Done/i).length).toBeGreaterThanOrEqual(3);
 
     const hrefs = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
     expect(hrefs).toContain(explorerTx(DEPLOY_HASH));
     expect(hrefs).toContain(explorerTx(INIT_HASH));
     expect(hrefs).toContain(explorerTx(ADD_SLOT_HASH));
+    expect(hrefs).toContain(`/app/pot/${CONTRACT_ID}`);
+
+    // The chosen limits are passed to creation.
+    expect(createPotMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        token: "XLM",
+        limits: { perTx: BigInt(100000000), perPeriod: BigInt(300000000) },
+      }),
+    );
 
     const stored = loadPot(CONTRACT_ID);
     expect(stored).not.toBeNull();
+    expect(stored?.name).toBe("School fees");
     expect(stored?.token).toBe("XLM");
     expect(stored?.tokenSacId).toBe("CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC");
     expect(stored?.parentSecret).toBe(CREATED.parentSecret);
@@ -131,6 +166,8 @@ describe("/app/new", () => {
     expect(text).not.toContain(CREATED.guardianEdSecret);
     expect(text).not.toContain(CREATED.guardianMlDsaSecretHex);
     expect(text).not.toContain(CREATED.opsEdSecret);
+    expect(text).not.toContain("ML-DSA");
+    expect(text).not.toContain("stroops");
     expect(fetchSpy).not.toHaveBeenCalled();
 
     vi.unstubAllGlobals();
@@ -144,18 +181,18 @@ describe("/app/new", () => {
     });
 
     render(<NewPotPage />);
-    await screen.findByText(/read from testnet reference contract/i);
 
     // XLM is preselected.
     expect((screen.getByRole("radio", { name: /XLM \(default\)/i }) as HTMLInputElement).checked).toBe(true);
 
-    fireEvent.click(screen.getByRole("radio", { name: /^USDC$/i }));
-    expect(await screen.findByText(/30 USDC \(300000000 base units\)/i)).toBeTruthy();
-    expect(screen.getByText(/a USDC trustline lets the parent account hold it/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /^USDC/i }));
+    expect(screen.getByText(/dollar-backed coin/i)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: /create pot/i }));
+    await goToStep3();
+    expect(screen.getByText(/30 USDC/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Create pot" }));
 
-    await screen.findByText("CUSDCPOTUSDCPOTUSDCPOTUSDCPOTUSDCPOTUSDCPOTUSDCPOTUSDCPOTUSDC");
+    await screen.findByText(/Your pot is ready/i);
     expect(createPotMock).toHaveBeenCalledWith(expect.objectContaining({ token: "USDC" }));
     expect(screen.getByText(/patched contract checks that the token_id matches the signed payload/i)).toBeTruthy();
     expect(screen.getByText(/pot record is local to one browser/i)).toBeTruthy();
@@ -169,13 +206,13 @@ describe("/app/new", () => {
     createPotMock.mockRejectedValue(new Error("Deploy simulation error: HostError: Error(WasmVm, InvalidAction)"));
 
     render(<NewPotPage />);
-    await screen.findByText(/read from testnet reference contract/i);
-    fireEvent.click(screen.getByRole("button", { name: /create pot/i }));
+    await goToStep3();
+    fireEvent.click(screen.getByRole("button", { name: "Create pot" }));
 
     await waitFor(() => {
       expect(screen.getByText(/Deploy simulation error: HostError: Error\(WasmVm, InvalidAction\)/i)).toBeTruthy();
     });
-    expect(screen.queryByText(/slot 1, active, verified by read-back/i)).toBeNull();
+    expect(screen.queryByText(/is ready/i)).toBeNull();
     expect(window.localStorage.length).toBe(0);
   });
 });

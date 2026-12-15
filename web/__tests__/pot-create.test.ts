@@ -246,4 +246,56 @@ describe("browser pot creation", () => {
 
     expect(addTrustline).not.toHaveBeenCalled();
   });
+
+  it("uses user-chosen limits for initialize and rejects limits above the contract maximum", async () => {
+    const keys = makeKeys();
+    const initializeCalls: { perTx: bigint; perPeriod: bigint }[] = [];
+    const slots = async () => [
+      {
+        id: 1,
+        scheme: "MlDsa65",
+        purpose: "Ops",
+        pubkeyHex: bytesToHex(keys.guardianMlDsaPublicKey),
+        active: true,
+        createdS: 1,
+      },
+    ];
+
+    const result = await createPot({
+      limits: { perTx: BigInt(50000000), perPeriod: BigInt(120000000) },
+      deps: {
+        generateKeys: async () => keys,
+        fundAccount: async () => {},
+        readCaps: async () => CAPS,
+        deploy: async () => ({ hash: DEPLOY_HASH, contractId: CONTRACT_ID }),
+        initialize: async (params) => {
+          initializeCalls.push({ perTx: params.perTx, perPeriod: params.perPeriod });
+          return { hash: INIT_HASH };
+        },
+        addKeySlot: async () => ({ hash: ADD_HASH }),
+        readKeySlots: slots,
+        salt: new Uint8Array(32),
+      },
+    });
+
+    expect(initializeCalls).toEqual([{ perTx: BigInt(50000000), perPeriod: BigInt(120000000) }]);
+    expect(result.caps.perTx).toBe(BigInt(50000000));
+    expect(result.caps.perPeriod).toBe(BigInt(120000000));
+
+    await expect(
+      createPot({
+        limits: { perTx: BigInt(100000001), perPeriod: BigInt(300000000) },
+        deps: {
+          generateKeys: async () => makeKeys(),
+          fundAccount: async () => {},
+          readCaps: async () => CAPS,
+          deploy: async () => ({ hash: DEPLOY_HASH, contractId: CONTRACT_ID }),
+          initialize: async () => ({ hash: INIT_HASH }),
+          addKeySlot: async () => ({ hash: ADD_HASH }),
+          readKeySlots: slots,
+          salt: new Uint8Array(32),
+        },
+      }),
+    ).rejects.toThrow(/higher than the contract allows/i);
+  });
 });
