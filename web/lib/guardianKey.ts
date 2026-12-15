@@ -88,8 +88,19 @@ function authEntryAddress(entry: AuthEntry): string | null {
   try {
     const creds = entry.credentials();
     if (creds.switch().name !== "sorobanCredentialsAddress") return null;
-    const raw = creds.address() as unknown;
-    return Address.fromScAddress(raw as xdr.ScAddress).toString();
+    const raw: unknown = creds.address();
+    const candidates: unknown[] = [raw];
+    const nested = (raw as { address?: unknown } | null)?.address;
+    if (nested !== undefined) candidates.push(nested);
+    for (const candidate of candidates) {
+      try {
+        return Address.fromScAddress(candidate as xdr.ScAddress).toString();
+      } catch {}
+      try {
+        return Address.fromScVal(candidate as xdr.ScVal).toString();
+      } catch {}
+    }
+    return null;
   } catch {
     return null;
   }
