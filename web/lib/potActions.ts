@@ -297,8 +297,17 @@ export async function paySchoolFees(params: {
   contractId: string;
   parentSecret: string;
   opsEdSecret: string;
-  guardianMlDsaSecretHex: string;
-  mlSlotId: number;
+  /** Local ML-DSA signing secret (under-limit path only). For approved
+   * over-limit spends, pass mlSignature instead and omit this. */
+  guardianMlDsaSecretHex?: string;
+  mlSlotId?: number;
+  /** Pre-made guardian ML-DSA signature over spendPayload (pending path). */
+  mlSignature?: { slotId: number; signature: Uint8Array };
+  /** Exact payload bytes to submit (pending path). Built at approval time. */
+  spendPayload?: Uint8Array;
+  /** Recipient for a prebuilt payload; defaults to a fresh school account. */
+  recipientPublicKey?: string;
+  schoolKeypair?: Keypair;
   token: TokenSymbol;
   tokenSacId: string;
   /** Amount in integer base units. Defaults to the standard school-fee amount. */
@@ -314,7 +323,8 @@ export async function paySchoolFees(params: {
     const server = deps.server ?? (new rpc.Server(RPC_URL) as unknown as ServerLike);
     const parent = Keypair.fromSecret(params.parentSecret);
     const opsEd = Keypair.fromSecret(params.opsEdSecret);
-    const school = Keypair.random();
+    const school = params.schoolKeypair ?? Keypair.random();
+    const recipient = params.recipientPublicKey ?? school.publicKey();
 
     await (deps.friendbot ?? friendbot)(school.publicKey());
     await waitForAccount(server, school.publicKey());
@@ -328,28 +338,35 @@ export async function paySchoolFees(params: {
 
     const nonce = BigInt(Date.now());
     const expiryS = BigInt(Math.floor(Date.now() / 1000) + 300);
-    const payload = buildSpendPayload(
-      params.contractId,
-      BigInt(0),
-      amount,
-      params.tokenSacId,
-      school.publicKey(),
-      nonce,
-      expiryS,
-    );
+    const payload =
+      params.spendPayload ??
+      buildSpendPayload(params.contractId, BigInt(0), amount, params.tokenSacId, recipient, nonce, expiryS);
+    if (params.spendPayload && params.spendPayload.length !== 139) {
+      return { status: "FAILED", submitted: false, error: "Stored payment payload is invalid." };
+    }
     const ownerSig = signEd25519Seed(Uint8Array.from(opsEd.rawSecretKey()), payload);
-    const signMlDsa = deps.signMlDsa ?? (async (sk: Uint8Array, msg: Uint8Array, ctx: Uint8Array) => {
-      const { ml_dsa65 } = await import("@noble/post-quantum/ml-dsa");
-      return ml_dsa65.sign(sk, msg, ctx);
-    });
-    const mlSig = await signMlDsa(hexToBytes(params.guardianMlDsaSecretHex), payload, CTX);
+    let mlSig: Uint8Array;
+    let mlSlotId: number;
+    if (params.mlSignature) {
+      mlSig = params.mlSignature.signature;
+      mlSlotId = params.mlSignature.slotId;
+    } else if (params.guardianMlDsaSecretHex !== undefined && params.mlSlotId !== undefined) {
+      const signMlDsa = deps.signMlDsa ?? (async (sk: Uint8Array, msg: Uint8Array, ctx: Uint8Array) => {
+        const { ml_dsa65 } = await import("@noble/post-quantum/ml-dsa");
+        return ml_dsa65.sign(sk, msg, ctx);
+      });
+      mlSig = await signMlDsa(hexToBytes(params.guardianMlDsaSecretHex), payload, CTX);
+      mlSlotId = params.mlSlotId;
+    } else {
+      return { status: "FAILED", submitted: false, error: "Guardian signature is missing for this payment." };
+    }
 
     const args = [
       xdr.ScVal.scvBytes(payload as unknown as Buffer),
       new Address(params.tokenSacId).toScVal(),
-      new Address(school.publicKey()).toScVal(),
+      new Address(recipient).toScVal(),
       xdr.ScVal.scvVoid(),
-      nativeToScVal(params.mlSlotId, { type: "u32" }),
+      nativeToScVal(mlSlotId, { type: "u32" }),
       xdr.ScVal.scvBytes(mlSig as unknown as Buffer),
       xdr.ScVal.scvBytes(ownerSig as unknown as Buffer),
     ];
@@ -374,7 +391,7 @@ export async function paySchoolFees(params: {
         submitted: false,
         simulationError: simErr,
         error: `School-fee simulation error: ${simErr}`,
-        schoolPublicKey: school.publicKey(),
+        schoolPublicKey: recipient,
         prep,
       };
     }
@@ -391,7 +408,7 @@ export async function paySchoolFees(params: {
     }
     const polled = await pollTransaction(hash, 30_000, deps.pollIntervalMs);
     if (polled.status === "SUCCESS") {
-      const balance = await (deps.readBalance ?? ((address: string) => readTokenBalance(address, params.tokenSacId)))(school.publicKey());
+      const balance = await (deps.readBalance ?? ((address: string) => readTokenBalance(address, params.tokenSacId)))(recipient);
       const accumulator = await (deps.readAccumulator ?? (async (id: string) => (await readPotState(id)).accumulator))(params.contractId);
       return {
         status: "SUCCESS",
@@ -400,7 +417,7 @@ export async function paySchoolFees(params: {
         explorer: explorerTx(hash),
         balance,
         accumulator,
-        schoolPublicKey: school.publicKey(),
+        schoolPublicKey: recipient,
         prep,
       };
     }

@@ -29,6 +29,7 @@ import { pollBalanceValue } from "../../../../lib/balanceRetry";
 import Tick from "../../../../components/Tick";
 import { usePrefersReducedMotion } from "../../../../components/usePrefersReducedMotion";
 import { approveSigningMessage, freshNonceAndTimestamp, inviteSigningMessage, pendingSigningMessage } from "../../../../lib/inviteMessage";
+import { buildSpendPayload, bytesToHex, hexToBytes } from "../../../../lib/payload";
 import { useVisiblePolling } from "../../../../lib/useVisiblePolling";
 import { setGuardianOnChain, signAuthEntryForSigner } from "../../../../lib/guardianKey";
 
@@ -42,6 +43,8 @@ type ApiInvite = { role: string; created_at: string; expires_at: string; status:
 type ApiPending = {
   id: string; amount_units: string; token: TokenSymbol; purpose: string | null;
   requested_by: string; status: string; approved_by: string | null; tx_hash: string | null; created_at: string;
+  recipient_public_key: string | null; payload_hex: string | null;
+  guardian_ml_sig_hex: string | null; guardian_ml_slot_id: number | null;
 };
 type ApiDetails = { members: ApiMember[]; invites: ApiInvite[]; payments: ApiPayment[]; pendingPayments: ApiPending[] };
 
@@ -437,16 +440,36 @@ function PotPageInner() {
     try {
       const { Keypair } = await import("@stellar/stellar-sdk");
       const owner = Keypair.fromSecret(pot.parentSecret);
+      const school = Keypair.random();
+      const pendingId = crypto.randomUUID();
+      const payloadNonce = BigInt(Date.now());
+      const payloadExpiryS = BigInt(Math.floor(Date.now() / 1000) + 3600);
+      const payload = buildSpendPayload(id, BigInt(0), amount, pot.tokenSacId, school.publicKey(), payloadNonce, payloadExpiryS);
       const { nonce, timestamp } = freshNonceAndTimestamp();
       const message = Buffer.from(pendingSigningMessage(id, amount.toString(), nonce, timestamp), "utf8");
       const signature = Buffer.from(Array.from(owner.sign(message as never))).toString("base64");
       const res = await fetch("/api/pending-payments", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ potId: id, amountUnits: amount.toString(), purpose: payPurpose.trim() || null, nonce, timestamp, signature }),
+        body: JSON.stringify({
+          id: pendingId,
+          potId: id,
+          amountUnits: amount.toString(),
+          purpose: payPurpose.trim() || null,
+          recipientPublicKey: school.publicKey(),
+          payloadHex: bytesToHex(payload),
+          nonce,
+          timestamp,
+          signature,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not send this for approval.");
+      // Keep the throwaway recipient secret on this device only, so the
+      // account can be funded and given a USDC trustline at send time.
+      try {
+        window.localStorage.setItem(`quanta-vault:pending-recipient:v1:${pendingId}`, school.secret());
+      } catch {}
       setPendingNotice("Sent to your guardian for approval. Nothing has been paid yet.");
       setPanel(null);
       void refreshApiDetails(id);
@@ -459,15 +482,33 @@ function PotPageInner() {
     if (!guardianRecord) return;
     setPendingBusyId(pending.id);
     try {
+      if (guardianRecord.slotId === null || guardianRecord.slotId === undefined) {
+        throw new Error("Your key is not in the vault yet. Add it first, then approve payments.");
+      }
+      if (!pending.payload_hex) throw new Error("This payment has no stored payload to sign.");
       const { Keypair } = await import("@stellar/stellar-sdk");
+      const { ml_dsa65 } = await import("@noble/post-quantum/ml-dsa");
       const guardian = Keypair.fromSecret(guardianRecord.guardianEdSecret);
+      const payload = hexToBytes(pending.payload_hex);
+      const mlSig = ml_dsa65.sign(
+        hexToBytes(guardianRecord.guardianMlDsaSecretHex),
+        payload,
+        new TextEncoder().encode("QuantaVault:v1:spend"),
+      );
       const { nonce, timestamp } = freshNonceAndTimestamp();
       const message = Buffer.from(approveSigningMessage(pending.id, nonce, timestamp), "utf8");
       const signature = Buffer.from(Array.from(guardian.sign(message as never))).toString("base64");
       const res = await fetch(`/api/pots/${id}/pending/${pending.id}/approve`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ approverPublicKey: guardianRecord.publicKey, nonce, timestamp, signature }),
+        body: JSON.stringify({
+          approverPublicKey: guardianRecord.publicKey,
+          mlSignatureHex: bytesToHex(mlSig),
+          mlSlotId: guardianRecord.slotId,
+          nonce,
+          timestamp,
+          signature,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Approval failed.");
@@ -484,13 +525,21 @@ function PotPageInner() {
     setPendingBusyId(pending.id);
     setPayResult(null);
     try {
+      if (!pending.payload_hex || !pending.guardian_ml_sig_hex || pending.guardian_ml_slot_id === null) {
+        throw new Error("This payment has no guardian signature yet.");
+      }
+      const { Keypair } = await import("@stellar/stellar-sdk");
+      const schoolSecret = window.localStorage.getItem(`quanta-vault:pending-recipient:v1:${pending.id}`);
+      const schoolKeypair = schoolSecret ? Keypair.fromSecret(schoolSecret) : undefined;
       const amount = BigInt(pending.amount_units);
       const result = await paySchoolFees({
         contractId: id,
         parentSecret: pot.parentSecret,
         opsEdSecret: pot.opsEdSecret,
-        guardianMlDsaSecretHex: pot.guardianMlDsaSecretHex,
-        mlSlotId: pot.mlSlotId,
+        spendPayload: hexToBytes(pending.payload_hex),
+        mlSignature: { slotId: pending.guardian_ml_slot_id, signature: hexToBytes(pending.guardian_ml_sig_hex) },
+        recipientPublicKey: pending.recipient_public_key ?? undefined,
+        schoolKeypair,
         token: pot.token,
         tokenSacId: pot.tokenSacId,
         amountUnits: amount,
