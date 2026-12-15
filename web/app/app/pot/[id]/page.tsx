@@ -113,7 +113,6 @@ function PotPageInner() {
   const [payBusy, setPayBusy] = useState(false);
   const [fundResult, setFundResult] = useState<ActionResult | null>(null);
   const [payResult, setPayResult] = useState<ActionResult | null>(null);
-  const [inviteCopied, setInviteCopied] = useState(false);
   const [apiDetails, setApiDetails] = useState<ApiDetails | null>(null);
   const [inviteLinkText, setInviteLinkText] = useState<string | null>(null);
   const [inviteBusy, setInviteBusy] = useState(false);
@@ -149,7 +148,27 @@ function PotPageInner() {
   };
 
   useEffect(() => {
-    if (id) void refreshApiDetails(id);
+    if (!id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/pots/${id}`);
+        if (cancelled) return;
+        if (!res.ok) {
+          setApiDetails(null);
+          return;
+        }
+        const data = await res.json();
+        if (!cancelled) {
+          setApiDetails({ members: data.members ?? [], invites: data.invites ?? [], payments: data.payments ?? [] });
+        }
+      } catch {
+        // The shared index is optional locally; chain reads still work.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   useEffect(() => {
@@ -411,19 +430,7 @@ function PotPageInner() {
     );
   };
 
-  const onInvite = async () => {
-    const link = `${window.location.origin}/app/pot/${id}`;
-    try {
-      await navigator.clipboard.writeText(link);
-      setInviteCopied(true);
-    } catch {
-      setInviteCopied(false);
-    }
-  };
 
-  const inviteLink = id
-    ? `${typeof window !== "undefined" ? window.location.origin : ""}/app/pot/${id}`
-    : "#";
   const spent = state?.accumulator ?? BigInt(0);
   const monthlyCap = state?.perPeriodCap ?? BigInt(0);
   const meterPercent = monthlyCap > BigInt(0) ? Math.min(100, Number((spent * BigInt(10000)) / monthlyCap) / 100) : 0;

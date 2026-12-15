@@ -9,13 +9,13 @@ function bad(message: string, status = 400) {
 }
 
 export async function POST(request: Request) {
-  let body: any;
+  let body: unknown;
   try {
     body = await request.json();
   } catch {
     return bad("Request body must be JSON.");
   }
-  const { txHash, potId, kind, purpose, fundedByName } = body ?? {};
+  const { txHash, potId, kind, purpose, fundedByName } = (body ?? {}) as Record<string, unknown>;
   if (typeof txHash !== "string" || !/^[0-9a-fA-F]{64}$/.test(txHash)) return bad("txHash must be a transaction hash.");
   if (typeof potId !== "string" || !potId) return bad("potId is required.");
   if (kind !== "fund" && kind !== "spend") return bad("kind must be fund or spend.");

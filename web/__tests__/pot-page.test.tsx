@@ -14,15 +14,15 @@ vi.mock("lottie-react", () => ({
 }));
 
 vi.mock("@stellar/stellar-sdk", async (importOriginal) => {
-  const actual = (await importOriginal()) as any;
+  const actual = (await importOriginal()) as unknown as typeof import("@stellar/stellar-sdk");
   return {
     ...actual,
     Keypair: {
       ...actual.Keypair,
-      fromSecret: () => ({
+      fromSecret: (() => ({
         publicKey: () => "GA5O3WVZJSKKLJJ2K32E4UA4VCT5A7QIMLKH4WP4L6IKUEUVFDY4HCAM",
         sign: () => new Uint8Array(64).fill(3),
-      }),
+      })) as unknown as (typeof actual.Keypair)["fromSecret"],
     },
   };
 });
@@ -128,7 +128,7 @@ describe("/app/pot/[id]", () => {
             invites: [],
             payments: [],
           };
-      return { ok: true, status: 200, json: async () => body } as any;
+      return { ok: true, status: 200, json: async () => body } as unknown as Response;
     });
     vi.stubGlobal("fetch", inviteFetch);
     readPotStateMock.mockResolvedValue({ ...POT, accumulator: BigInt(150000000) });
@@ -220,9 +220,9 @@ describe("/app/pot/[id]", () => {
               invites: [],
               payments: [],
             }),
-          } as any;
+          } as unknown as Response;
         }
-        return { ok: false, status: 404, json: async () => ({ error: "Pot not found." }) } as any;
+        return { ok: false, status: 404, json: async () => ({ error: "Pot not found." }) } as unknown as Response;
       }),
     );
 

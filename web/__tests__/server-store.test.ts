@@ -154,7 +154,7 @@ function scvalB64(value: xdr.ScVal): string {
 function fakeFetch(tx: unknown, ops: unknown[]) {
   return vi.fn(async (url: string) => {
     const body = url.includes("/operations") ? { _embedded: { records: ops } } : tx;
-    return { ok: true, status: 200, json: async () => body } as any;
+    return { ok: true, status: 200, json: async () => body };
   });
 }
 

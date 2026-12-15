@@ -28,7 +28,7 @@ describe("/invite/[token]", () => {
   it("shows the pot name and a name field for a waiting invite", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ ok: true, status: 200, json: async () => PREVIEW }) as any),
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => PREVIEW }) as unknown as Response),
     );
     render(<InvitePage />);
     expect(await screen.findByRole("heading", { name: "School fees" })).toBeTruthy();
@@ -44,7 +44,7 @@ describe("/invite/[token]", () => {
   it("shows an expired message instead of the name field for an expired invite", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ...PREVIEW, status: "expired" }) }) as any),
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ...PREVIEW, status: "expired" }) }) as unknown as Response),
     );
     render(<InvitePage />);
     expect(await screen.findByText(/invite has expired/i)).toBeTruthy();

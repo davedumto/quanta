@@ -5,17 +5,37 @@ import {
   Networks,
   Operation,
   TransactionBuilder,
-  StrKey,
   authorizeEntry,
   rpc,
   xdr,
 } from "@stellar/stellar-sdk";
+import type { Transaction } from "@stellar/stellar-sdk";
 import { RPC_URL } from "./stellar";
 
 const FEE = "10000000";
+type AuthEntry = xdr.SorobanAuthorizationEntry;
+type InvokeOp = Extract<Transaction["operations"][number], { type: "invokeHostFunction" }>;
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
+}
+
+function simErrorText(sim: rpc.Api.SimulateTransactionResponse): string {
+  const record = sim as unknown as { error?: unknown };
+  return typeof record.error === "string" && record.error ? record.error : "unknown error";
+}
+
+function sendErrorText(sent: unknown): string {
+  if (sent && typeof sent === "object") {
+    const record = sent as Record<string, unknown>;
+    if (typeof record.errorResultXdr === "string") return record.errorResultXdr;
+    try {
+      return JSON.stringify(sent);
+    } catch {
+      return "send error";
+    }
+  }
+  return "send error";
 }
 
 async function waitForAccount(server: rpc.Server, publicKey: string, tries = 15): Promise<Account> {
@@ -41,7 +61,7 @@ async function pollTransaction(hash: string, timeoutMs = 60_000): Promise<void> 
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getTransaction", params: { hash } }),
     });
-    const json = await res.json();
+    const json = (await res.json()) as { result?: { status?: string; resultXdr?: string } };
     if (json?.result?.status === "SUCCESS") return;
     if (json?.result?.status === "FAILED") {
       throw new Error(`Transaction FAILED on-chain: ${json.result.resultXdr || "failed"}`);
@@ -64,33 +84,23 @@ export async function generateGuardianKeys(): Promise<GeneratedGuardianKeys> {
   return { ed25519: Keypair.random(), mlDsaPublicKey: ml.publicKey, mlDsaSecretKey: ml.secretKey };
 }
 
-function authEntryAddress(entry: any): string | null {
+function authEntryAddress(entry: AuthEntry): string | null {
   try {
-    const creds = typeof entry.credentials === "function" ? entry.credentials() : entry.credentials;
-    if (!creds) return null;
-    const candidates: any[] = [];
-    const raw = typeof creds.address === "function" ? creds.address() : creds.address;
-    if (raw) candidates.push(raw);
-    const nested = raw && typeof raw.address === "function" ? raw.address() : raw?.address;
-    if (nested) candidates.push(nested);
-    if (raw && typeof raw === "object" && "address" in raw) candidates.push(raw.address);
-    for (const c of candidates) {
-      try { return Address.fromScVal(c).toString(); } catch {}
-      try { return Address.fromScAddress(c).toString(); } catch {}
-    }
-    return null;
+    const creds = entry.credentials();
+    if (creds.switch().name !== "sorobanCredentialsAddress") return null;
+    const raw = creds.address() as unknown;
+    return Address.fromScAddress(raw as xdr.ScAddress).toString();
   } catch {
     return null;
   }
 }
 
-function entryMatchesSigner(entry: any, signer: Keypair, sourcePublicKey?: string): boolean {
+function entryMatchesSigner(entry: AuthEntry, signer: Keypair, sourcePublicKey?: string): boolean {
   if (authEntryAddress(entry) === signer.publicKey()) return true;
   // The transaction source signs with source-account credentials, which
   // carry no address of their own.
   try {
-    const creds = typeof entry.credentials === "function" ? entry.credentials() : entry.credentials;
-    const credType = String(creds?.switch?.().name ?? creds?.type ?? "");
+    const credType = entry.credentials().switch().name;
     if (credType.toLowerCase().includes("sourceaccount")) {
       return sourcePublicKey === signer.publicKey();
     }
@@ -99,13 +109,13 @@ function entryMatchesSigner(entry: any, signer: Keypair, sourcePublicKey?: strin
 }
 
 async function signedAuthEntries(
-  entries: any[],
+  entries: AuthEntry[],
   signer: Keypair,
   validUntil: number,
   sourcePublicKey?: string,
-): Promise<any[]> {
+): Promise<AuthEntry[]> {
   return Promise.all(
-    entries.map(async (entry: any) => {
+    entries.map(async (entry) => {
       if (entryMatchesSigner(entry, signer, sourcePublicKey)) {
         return authorizeEntry(entry, signer, validUntil, Networks.TESTNET);
       }
@@ -114,6 +124,16 @@ async function signedAuthEntries(
   );
 }
 
+function firstInvokeOp(tx: Transaction): InvokeOp {
+  const op = tx.operations[0];
+  if (!op || op.type !== "invokeHostFunction") throw new Error("Expected an invoke_host_function operation.");
+  return op;
+}
+
+async function validUntilLedger(server: rpc.Server): Promise<number> {
+  const latest = await server.getLatestLedger();
+  return latest.sequence + 100;
+}
 
 /**
  * Builds an unsigned add_key_slot transaction (source = the new guardian's
@@ -144,7 +164,7 @@ export async function buildAddKeySlotTx(params: {
     .build();
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) {
-    throw new Error(`add_key_slot simulation error: ${(sim as any).error || "unknown error"}`);
+    throw new Error(`add_key_slot simulation error: ${simErrorText(sim)}`);
   }
   if (!rpc.Api.isSimulationSuccess(sim)) throw new Error("add_key_slot simulation failed");
   const assembled = rpc.assembleTransaction(tx, sim).build();
@@ -159,10 +179,10 @@ export async function buildAddKeySlotTx(params: {
  */
 export async function signAuthEntryForSigner(txXdr: string, signer: Keypair): Promise<string> {
   const server = new rpc.Server(RPC_URL);
-  const parsed = TransactionBuilder.fromXDR(txXdr, Networks.TESTNET) as any;
-  const ic = parsed.operations[0].func.invokeContract();
+  const parsed = TransactionBuilder.fromXDR(txXdr, Networks.TESTNET) as unknown as Transaction;
+  const ic = firstInvokeOp(parsed).func.invokeContract();
   const contractId = Address.fromScAddress(ic.contractAddress()).toString();
-  const fn = ic.functionName();
+  const fn = String(ic.functionName());
   const args = ic.args();
   const sourcePublicKey = String(parsed.source);
   const account = await waitForAccount(server, sourcePublicKey);
@@ -172,26 +192,25 @@ export async function signAuthEntryForSigner(txXdr: string, signer: Keypair): Pr
     .build();
   const sim = await server.simulateTransaction(fresh);
   if (rpc.Api.isSimulationError(sim)) {
-    throw new Error(`add_key_slot simulation error: ${(sim as any).error || "unknown error"}`);
+    throw new Error(`add_key_slot simulation error: ${simErrorText(sim)}`);
   }
   if (!rpc.Api.isSimulationSuccess(sim)) throw new Error("add_key_slot simulation failed");
-  const latest = await server.getLatestLedger();
-  const validUntil = Number((latest as any).sequence ?? 0) + 100;
-  const entries = (sim as any).result?.auth ?? [];
+  const validUntil = await validUntilLedger(server);
+  const entries = sim.result?.auth ?? [];
   const signed = await signedAuthEntries(entries, signer, validUntil, sourcePublicKey);
-  if (!signed.some((entry: any) => entryMatchesSigner(entry, signer, sourcePublicKey))) {
-    const found = entries.map((entry: any) => authEntryAddress(entry) ?? "source-account").join(", ");
+  if (!signed.some((entry) => entryMatchesSigner(entry, signer, sourcePublicKey))) {
+    const found = entries.map((entry) => authEntryAddress(entry) ?? "source-account").join(", ");
     throw new Error(`No auth entry for this signer (${signer.publicKey()}) was found in the transaction. Entries found for: ${found || "none"}`);
   }
   const resourceTx = rpc.assembleTransaction(fresh, sim).build();
-  const enrichedOp: any = resourceTx.operations[0];
+  const enrichedOp = firstInvokeOp(resourceTx);
   const builder = rpc.assembleTransaction(fresh, sim);
   builder.clearOperations();
   builder.addOperation(
     Operation.invokeHostFunction({
       func: enrichedOp.func,
       auth: signed,
-      ...(enrichedOp.source !== undefined && { source: enrichedOp.source }),
+      ...(enrichedOp.source !== undefined && { source: String(enrichedOp.source) }),
     }),
   );
   return builder.build().toXDR();
@@ -206,22 +225,25 @@ export async function signAuthEntryForSigner(txXdr: string, signer: Keypair): Pr
  */
 export async function submitAddKeySlotAsGuardian(txXdr: string, guardian: Keypair): Promise<{ hash: string }> {
   const server = new rpc.Server(RPC_URL);
-  const tx = TransactionBuilder.fromXDR(txXdr, Networks.TESTNET) as any;
-  const op = tx.operations[0];
+  const tx = TransactionBuilder.fromXDR(txXdr, Networks.TESTNET) as unknown as Transaction;
+  const op = firstInvokeOp(tx);
   const entries = op.auth ?? [];
-  if (entries.some((entry: any) => authEntryAddress(entry) === guardian.publicKey())) {
-    const latest = await server.getLatestLedger();
-    const validUntil = Number((latest as any).sequence ?? 0) + 100;
+  if (entries.some((entry) => authEntryAddress(entry) === guardian.publicKey())) {
+    const validUntil = await validUntilLedger(server);
     op.auth = await signedAuthEntries(entries, guardian, validUntil, String(tx.source));
   }
   tx.sign(guardian);
   const sent = await server.sendTransaction(tx);
   if (sent.status === "ERROR") {
-    throw new Error(`add_key_slot send failed: ${(sent as any).errorResultXdr || JSON.stringify(sent)}`);
+    throw new Error(`add_key_slot send failed: ${sendErrorText(sent)}`);
   }
   const hash = String(sent.hash || "");
   if (!hash) throw new Error("add_key_slot send failed: no transaction hash returned");
-  try { await pollTransaction(hash); } catch (e) { throw new Error((e instanceof Error ? e.message : String(e)) + " (tx " + hash + ")"); }
+  try {
+    await pollTransaction(hash);
+  } catch (e) {
+    throw new Error(`${errorText(e)} (tx ${hash})`);
+  }
   return { hash };
 }
 
@@ -250,28 +272,27 @@ export async function setGuardianOnChain(params: {
     .build();
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) {
-    throw new Error(`set_guardian simulation error: ${(sim as any).error || "unknown error"}`);
+    throw new Error(`set_guardian simulation error: ${simErrorText(sim)}`);
   }
   if (!rpc.Api.isSimulationSuccess(sim)) throw new Error("set_guardian simulation failed");
-  const latest = await server.getLatestLedger();
-  const validUntil = Number((latest as any).sequence ?? 0) + 100;
-  const auth = await signedAuthEntries((sim as any).result?.auth ?? [], params.currentGuardian, validUntil);
+  const validUntil = await validUntilLedger(server);
+  const auth = await signedAuthEntries(sim.result?.auth ?? [], params.currentGuardian, validUntil);
   const resourceTx = rpc.assembleTransaction(tx, sim).build();
-  const enrichedOp: any = resourceTx.operations[0];
+  const enrichedOp = firstInvokeOp(resourceTx);
   const builder = rpc.assembleTransaction(tx, sim);
   builder.clearOperations();
   builder.addOperation(
     Operation.invokeHostFunction({
       func: enrichedOp.func,
       auth,
-      ...(enrichedOp.source !== undefined && { source: enrichedOp.source }),
+      ...(enrichedOp.source !== undefined && { source: String(enrichedOp.source) }),
     }),
   );
   const assembled = builder.build();
   assembled.sign(params.owner);
   const sent = await server.sendTransaction(assembled);
   if (sent.status === "ERROR") {
-    throw new Error(`set_guardian send failed: ${(sent as any).errorResultXdr || "send error"}`);
+    throw new Error(`set_guardian send failed: ${sendErrorText(sent)}`);
   }
   const hash = String(sent.hash || "");
   if (!hash) throw new Error("set_guardian send failed: no transaction hash returned");

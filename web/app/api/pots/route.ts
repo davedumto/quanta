@@ -8,13 +8,13 @@ function bad(message: string, status = 400) {
 }
 
 export async function POST(request: Request) {
-  let body: any;
+  let body: unknown;
   try {
     body = await request.json();
   } catch {
     return bad("Request body must be JSON.");
   }
-  const { potId, name, token, tokenSacId, createdAt, ownerPublicKey } = body ?? {};
+  const { potId, name, token, tokenSacId, createdAt, ownerPublicKey } = (body ?? {}) as Record<string, unknown>;
   if (typeof potId !== "string" || potId.length < 10) return bad("potId is required.");
   if (token !== "XLM" && token !== "USDC") return bad("token must be XLM or USDC.");
   if (typeof tokenSacId !== "string" || !tokenSacId) return bad("tokenSacId is required.");

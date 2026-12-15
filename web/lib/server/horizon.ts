@@ -15,18 +15,28 @@ export class HorizonVerificationError extends Error {}
 
 type FetchFn = (url: string) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
-async function fetchJson(fetchFn: FetchFn, url: string): Promise<any> {
+type HorizonTx = { successful?: unknown; ledger?: unknown; created_at?: unknown; source_account?: unknown };
+type HorizonOperation = {
+  type?: unknown;
+  source_account?: unknown;
+  parameters?: { value?: unknown }[];
+};
+type HorizonOpsBody = { _embedded?: { records?: HorizonOperation[] } };
+
+async function fetchJson<T>(fetchFn: FetchFn, url: string): Promise<T> {
   const res = await fetchFn(url);
   if (!res.ok) throw new HorizonVerificationError(`Horizon request failed (${res.status}) for ${url}`);
-  return res.json();
+  return (await res.json()) as T;
 }
 
 function decodeScVal(base64: string): xdr.ScVal {
   return xdr.ScVal.fromXDR(base64, "base64");
 }
 
-function operationArgs(record: any): { contractId: string; fn: string; args: xdr.ScVal[] } | null {
-  const params: { value: string }[] = record?.parameters ?? [];
+function operationArgs(record: HorizonOperation): { contractId: string; fn: string; args: xdr.ScVal[] } | null {
+  const params = (record.parameters ?? []).filter(
+    (p): p is { value: string } => typeof p?.value === "string",
+  );
   if (params.length < 2) return null;
   try {
     const contractId = Address.fromScVal(decodeScVal(params[0].value)).toString();
@@ -55,12 +65,12 @@ export async function verifyPaymentOnHorizon(
   params: { txHash: string; potId: string; tokenSacId: string; kind: "fund" | "spend" },
   fetchFn: FetchFn = (url) => fetch(url) as never,
 ): Promise<VerifiedPayment> {
-  const tx = await fetchJson(fetchFn, `${HORIZON_URL}/transactions/${params.txHash}`);
+  const tx = await fetchJson<HorizonTx>(fetchFn, `${HORIZON_URL}/transactions/${params.txHash}`);
   if (!tx?.successful) throw new HorizonVerificationError("Transaction is not successful on Horizon.");
   const ledger = Number(tx.ledger);
   const confirmedAt = String(tx.created_at ?? "");
-  const opsBody = await fetchJson(fetchFn, `${HORIZON_URL}/transactions/${params.txHash}/operations`);
-  const records: any[] = opsBody?._embedded?.records ?? [];
+  const opsBody = await fetchJson<HorizonOpsBody>(fetchFn, `${HORIZON_URL}/transactions/${params.txHash}/operations`);
+  const records: HorizonOperation[] = opsBody?._embedded?.records ?? [];
 
   for (const record of records) {
     const parsed = operationArgs(record);

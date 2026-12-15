@@ -10,13 +10,13 @@ function bad(message: string, status = 400) {
 }
 
 export async function POST(request: Request) {
-  let body: any;
+  let body: unknown;
   try {
     body = await request.json();
   } catch {
     return bad("Request body must be JSON.");
   }
-  const { token, publicKey, name } = body ?? {};
+  const { token, publicKey, name } = (body ?? {}) as Record<string, unknown>;
   if (typeof token !== "string" || !token) return bad("Invite token is required.");
   if (typeof publicKey !== "string" || !StrKey.isValidEd25519PublicKey(publicKey)) {
     return bad("A valid public key is required.");
