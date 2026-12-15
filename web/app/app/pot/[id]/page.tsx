@@ -751,9 +751,21 @@ function PotPageInner() {
                       {ownerSignedTx && <CopyButton text={ownerSignedTx} label="Copy signed transaction" />}
                     </div>
                     {ownerSignedTx && (
-                      <p className="muted" style={{ marginTop: 8 }}>
-                        Send the signed transaction back to your guardian so they can finish adding their key.
-                      </p>
+                      <>
+                        <div className="app-field" style={{ maxWidth: "none" }}>
+                          <label htmlFor="owner-signed-tx">Signed transaction for your guardian</label>
+                          <textarea
+                            id="owner-signed-tx"
+                            readOnly
+                            rows={4}
+                            value={ownerSignedTx}
+                            style={{ fontFamily: "var(--font-mono), monospace", fontSize: 12 }}
+                          />
+                        </div>
+                        <p className="muted" style={{ marginTop: 8 }}>
+                          Send the signed transaction back to your guardian so they can finish adding their key.
+                        </p>
+                      </>
                     )}
                     {guardianTxError && <p className="app-status-text" role="alert">{guardianTxError}</p>}
                   </div>
