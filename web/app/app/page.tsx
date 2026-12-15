@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { MotionConfig, motion } from "motion/react";
 import { defaultSacForToken, listPots, type StoredPotSummary } from "../../lib/potStore";
 import { readTokenBalance } from "../../lib/readPot";
 import { formatAmount } from "../../lib/amounts";
@@ -39,7 +40,14 @@ function PotCard({ pot }: { pot: StoredPotSummary }) {
   }, [pot.contractId, pot.token]);
 
   return (
-    <article className="app-pot-card" data-testid={`pot-${pot.contractId}`}>
+    <motion.article
+      className="app-pot-card"
+      data-testid={`pot-${pot.contractId}`}
+      layout
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25, ease: "easeOut" }}
+    >
       <p className="app-pot-token">{pot.token} pot</p>
       <h2 className="app-pot-name">{pot.name ?? "Family pot"}</h2>
       <p className="app-pot-balance">
@@ -53,7 +61,7 @@ function PotCard({ pot }: { pot: StoredPotSummary }) {
       <p style={{ margin: 0 }}>
         <Link className="btn btn-primary" href={`/app/pot/${pot.contractId}`}>Open pot</Link>
       </p>
-    </article>
+    </motion.article>
   );
 }
 
@@ -117,11 +125,13 @@ export default function MyPotsPage() {
 
             {pots !== null && pots.length > 0 && (
               <>
+                <MotionConfig reducedMotion="user">
                 <div className="app-pot-cards">
                   {pots.map((pot) => (
                     <PotCard key={pot.contractId} pot={pot} />
                   ))}
                 </div>
+                </MotionConfig>
                 <div className="app-actions">
                   <Link className="btn" href="/app/new">Create another pot</Link>
                 </div>
