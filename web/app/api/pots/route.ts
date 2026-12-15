@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { getDb, runMigration } from "../../../lib/server/db";
 import { upsertPot } from "../../../lib/server/store";
 
-export const runtime = "nodejs";
 
 function bad(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });

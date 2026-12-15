@@ -4,7 +4,6 @@ import { getDb, runMigration } from "../../../../lib/server/db";
 import { acceptInvite } from "../../../../lib/server/store";
 import { hashInviteToken } from "../../../../lib/server/invite";
 
-export const runtime = "nodejs";
 
 function bad(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });

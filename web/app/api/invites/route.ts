@@ -5,7 +5,6 @@ import { getPot, insertInvite, type MemberRole } from "../../../lib/server/store
 import { generateInviteToken, hashInviteToken, inviteExpiry } from "../../../lib/server/invite";
 import { inviteSigningMessage } from "../../../lib/inviteMessage";
 
-export const runtime = "nodejs";
 
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
@@ -40,7 +39,7 @@ export async function POST(request: Request) {
   try {
     const owner = Keypair.fromPublicKey(pot.owner_public_key);
     const message = new TextEncoder().encode(inviteSigningMessage(potId, nonce, timestamp));
-    valid = owner.verify(message, Buffer.from(signature, "base64"));
+    valid = owner.verify(message as never, Buffer.from(signature, "base64") as never);
   } catch {
     valid = false;
   }

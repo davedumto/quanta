@@ -3,7 +3,6 @@ import { getDb, runMigration } from "../../../../lib/server/db";
 import { getInviteByHash, getPot } from "../../../../lib/server/store";
 import { hashInviteToken, inviteStatus } from "../../../../lib/server/invite";
 
-export const runtime = "nodejs";
 
 /** Preview for the invite page: pot name/token and invite state, nothing else. */
 export async function GET(_request: Request, { params }: { params: Promise<{ token: string }> }) {

@@ -125,7 +125,7 @@ describe("/app/new", () => {
       return CREATED;
     });
 
-    const fetchSpy = vi.fn(async () => ({ ok: true, json: async () => ({}) }) as any);
+    const fetchSpy = vi.fn(async (_url: string, _init?: unknown) => ({ ok: true, json: async () => ({}) }) as any);
     vi.stubGlobal("fetch", fetchSpy);
 
     render(<NewPotPage />);

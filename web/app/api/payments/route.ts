@@ -3,7 +3,6 @@ import { getDb, runMigration } from "../../../lib/server/db";
 import { getPot, insertPayment } from "../../../lib/server/store";
 import { verifyPaymentOnHorizon, HorizonVerificationError } from "../../../lib/server/horizon";
 
-export const runtime = "nodejs";
 
 function bad(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });
