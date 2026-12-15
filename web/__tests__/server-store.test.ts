@@ -3,10 +3,13 @@ import { createClient } from "@libsql/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runMigration } from "@/lib/server/db";
 import { Keypair } from "@stellar/stellar-sdk";
-import { inviteSigningMessage } from "@/lib/inviteMessage";
+import { approveSigningMessage, inviteSigningMessage, pendingSigningMessage } from "@/lib/inviteMessage";
 import {
   acceptInvite,
+  approvePendingPayment,
+  createPendingPayment,
   createSignedInvite,
+  executePendingPayment,
   getPotDetails,
   insertInvite,
   insertPayment,
@@ -212,6 +215,102 @@ describe("signed invite creation with stored nonces", () => {
       now,
     });
     expect(badSig).toEqual({ ok: false, reason: "bad_signature" });
+  });
+});
+
+describe("pending approvals for over-limit spends", () => {
+  it("creates, approves once by the guardian, and executes only with a recorded payment", async () => {
+    const client = await freshClient();
+    const owner = Keypair.random();
+    const guardian = Keypair.random();
+    await upsertPot(client, { ...POT, owner_public_key: owner.publicKey(), token_sac_id: POT.token_sac_id });
+    await client.execute({
+      sql: "INSERT INTO members (pot_id, public_key, role, display_name, joined_at) VALUES (?, ?, 'guardian', 'Grace', '2026-12-15T12:00:00.000Z')",
+      args: [POT.pot_id, guardian.publicKey()],
+    });
+    const now = new Date("2026-12-15T12:00:00.000Z");
+    const timestamp = now.getTime();
+    const pendingSign = (nonce: string) =>
+      Buffer.from(owner.sign(Buffer.from(pendingSigningMessage(POT.pot_id, "150000000", nonce, timestamp), "utf8"))).toString("base64");
+
+    const created = await createPendingPayment(client, {
+      id: "pending-1",
+      potId: POT.pot_id,
+      amountUnits: "150000000",
+      purpose: "Term fees",
+      nonce: "pnonce-1",
+      timestamp,
+      signatureBase64: pendingSign("pnonce-1"),
+      now,
+    });
+    expect(created.ok).toBe(true);
+
+    const replay = await createPendingPayment(client, {
+      id: "pending-2",
+      potId: POT.pot_id,
+      amountUnits: "150000000",
+      purpose: "Term fees",
+      nonce: "pnonce-1",
+      timestamp,
+      signatureBase64: pendingSign("pnonce-1"),
+      now,
+    });
+    expect(replay).toEqual({ ok: false, reason: "nonce_reused" });
+
+    // Non-guardian cannot approve.
+    const stranger = Keypair.random();
+    const approveSign = (keypair: Keypair, nonce: string) =>
+      Buffer.from(keypair.sign(Buffer.from(approveSigningMessage("pending-1", nonce, timestamp), "utf8"))).toString("base64");
+    const notGuardian = await approvePendingPayment(client, {
+      pendingId: "pending-1",
+      approverPublicKey: stranger.publicKey(),
+      nonce: "anonce-1",
+      timestamp,
+      signatureBase64: approveSign(stranger, "anonce-1"),
+      now,
+    });
+    expect(notGuardian).toEqual({ ok: false, reason: "not_guardian" });
+
+    const approved = await approvePendingPayment(client, {
+      pendingId: "pending-1",
+      approverPublicKey: guardian.publicKey(),
+      nonce: "anonce-2",
+      timestamp,
+      signatureBase64: approveSign(guardian, "anonce-2"),
+      now,
+    });
+    expect(approved.ok).toBe(true);
+
+    const again = await approvePendingPayment(client, {
+      pendingId: "pending-1",
+      approverPublicKey: guardian.publicKey(),
+      nonce: "anonce-3",
+      timestamp,
+      signatureBase64: approveSign(guardian, "anonce-3"),
+      now,
+    });
+    expect(again).toEqual({ ok: false, reason: "already_decided" });
+
+    // Execute requires the verified payment row to exist first.
+    const tooEarly = await executePendingPayment(client, { pendingId: "pending-1", txHash: "f".repeat(64) });
+    expect(tooEarly).toEqual({ ok: false, reason: "payment_missing" });
+
+    await insertPayment(client, {
+      tx_hash: "f".repeat(64),
+      pot_id: POT.pot_id,
+      kind: "spend",
+      amount_units: "150000000",
+      token: "USDC",
+      from_address: owner.publicKey(),
+      to_address: POT.owner_public_key,
+      purpose: "Term fees",
+      funded_by_name: null,
+      ledger: 6271000,
+      confirmed_at: "2026-12-15T12:30:00.000Z",
+    });
+    const executed = await executePendingPayment(client, { pendingId: "pending-1", txHash: "f".repeat(64) });
+    expect(executed.ok).toBe(true);
+    if (executed.ok) expect(executed.pending.status).toBe("executed");
   });
 });
 

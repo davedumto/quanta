@@ -5,3 +5,13 @@
 export function inviteSigningMessage(potId: string, nonce: string, timestamp: number): string {
   return `QuantaVault:invite:${potId}:${nonce}:${timestamp}`;
 }
+
+/** Signed message for requesting an over-limit payment (owner signs). */
+export function pendingSigningMessage(potId: string, amountUnits: string, nonce: string, timestamp: number): string {
+  return `QuantaVault:pending:${potId}:${amountUnits}:${nonce}:${timestamp}`;
+}
+
+/** Signed message for approving a pending payment (guardian signs). */
+export function approveSigningMessage(pendingId: string, nonce: string, timestamp: number): string {
+  return `QuantaVault:approve:${pendingId}:${nonce}:${timestamp}`;
+}

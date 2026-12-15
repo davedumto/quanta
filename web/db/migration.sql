@@ -54,3 +54,19 @@ CREATE TABLE IF NOT EXISTS nonces (
 CREATE INDEX IF NOT EXISTS idx_members_pot ON members(pot_id);
 CREATE INDEX IF NOT EXISTS idx_invites_pot ON invites(pot_id);
 CREATE INDEX IF NOT EXISTS idx_payments_pot ON payments(pot_id);
+CREATE TABLE IF NOT EXISTS pending_payments (
+  id TEXT PRIMARY KEY,
+  pot_id TEXT NOT NULL REFERENCES pots(pot_id),
+  amount_units TEXT NOT NULL,
+  token TEXT NOT NULL CHECK (token IN ('XLM', 'USDC')),
+  purpose TEXT,
+  requested_by TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'executed', 'rejected')),
+  approved_by TEXT,
+  approved_at TEXT,
+  tx_hash TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_pending_pot ON pending_payments(pot_id);
+

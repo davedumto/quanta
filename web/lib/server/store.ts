@@ -1,7 +1,7 @@
 import { Keypair } from "@stellar/stellar-sdk";
 import type { Client } from "@libsql/client";
 import { inviteStatus } from "./invite";
-import { inviteSigningMessage } from "../inviteMessage";
+import { approveSigningMessage, inviteSigningMessage, pendingSigningMessage } from "../inviteMessage";
 
 export type TokenSymbolDb = "XLM" | "USDC";
 export type MemberRole = "owner" | "guardian" | "member";
@@ -189,21 +189,24 @@ export type PotDetails = {
   members: { public_key: string; role: MemberRole; display_name: string; joined_at: string }[];
   invites: { role: MemberRole; created_at: string; expires_at: string; status: ReturnType<typeof inviteStatus> }[];
   payments: PaymentRow[];
+  pendingPayments: PendingRow[];
 };
 
 export async function getPotDetails(client: Client, potId: string): Promise<PotDetails | null> {
   const pot = await getPot(client, potId);
   if (!pot) return null;
-  const [members, invites, payments] = await Promise.all([
+  const [members, invites, payments, pendingPayments] = await Promise.all([
     listMembers(client, potId),
     listInvites(client, potId),
     listPayments(client, potId),
+    listPendingPayments(client, potId),
   ]);
   return {
     pot,
     members: members.map((m) => ({ public_key: m.public_key, role: m.role, display_name: m.display_name, joined_at: m.joined_at })),
     invites: invites.map((i) => ({ role: i.role, created_at: i.created_at, expires_at: i.expires_at, status: inviteStatus(i) })),
     payments,
+    pendingPayments,
   };
 }
 
@@ -270,4 +273,185 @@ export async function createSignedInvite(
     throw e;
   }
   return { ok: true, tokenHash: params.tokenHash, potId: params.potId, role: params.role, createdAt, expiresAt };
+}
+
+export type PendingStatus = "pending" | "approved" | "executed" | "rejected";
+
+export type PendingRow = {
+  id: string;
+  pot_id: string;
+  amount_units: string;
+  token: TokenSymbolDb;
+  purpose: string | null;
+  requested_by: string;
+  status: PendingStatus;
+  approved_by: string | null;
+  approved_at: string | null;
+  tx_hash: string | null;
+  created_at: string;
+};
+
+export async function listPendingPayments(client: Client, potId: string): Promise<PendingRow[]> {
+  const result = await client.execute({
+    sql: "SELECT * FROM pending_payments WHERE pot_id = ? ORDER BY created_at DESC",
+    args: [potId],
+  });
+  return rows<PendingRow>(result);
+}
+
+export type CreatePendingResult =
+  | { ok: true; pending: PendingRow }
+  | { ok: false; reason: "pot_missing" | "bad_signature" | "nonce_reused" | "stale_timestamp" | "invalid_amount" };
+
+export async function createPendingPayment(
+  client: Client,
+  params: {
+    id: string;
+    potId: string;
+    amountUnits: string;
+    purpose: string | null;
+    nonce: string;
+    timestamp: number;
+    signatureBase64: string;
+    now?: Date;
+  },
+): Promise<CreatePendingResult> {
+  const now = params.now ?? new Date();
+  if (Math.abs(now.getTime() - params.timestamp) > INVITE_WINDOW_MS) return { ok: false, reason: "stale_timestamp" };
+  let amount: bigint;
+  try {
+    amount = BigInt(params.amountUnits);
+  } catch {
+    return { ok: false, reason: "invalid_amount" };
+  }
+  if (amount <= BigInt(0)) return { ok: false, reason: "invalid_amount" };
+  const pot = await getPot(client, params.potId);
+  if (!pot) return { ok: false, reason: "pot_missing" };
+
+  let valid = false;
+  try {
+    const owner = Keypair.fromPublicKey(pot.owner_public_key);
+    const message = Buffer.from(pendingSigningMessage(params.potId, params.amountUnits, params.nonce, params.timestamp), "utf8");
+    valid = owner.verify(message, Buffer.from(params.signatureBase64, "base64"));
+  } catch {
+    valid = false;
+  }
+  if (!valid) return { ok: false, reason: "bad_signature" };
+
+  const createdAt = now.toISOString();
+  const tx = await client.transaction("write");
+  try {
+    const existing = await tx.execute({ sql: "SELECT nonce FROM nonces WHERE nonce = ?", args: [params.nonce] });
+    if (existing.rows.length > 0) {
+      await tx.rollback();
+      return { ok: false, reason: "nonce_reused" };
+    }
+    await tx.execute({
+      sql: "INSERT INTO nonces (nonce, owner_public_key, created_at, used_at) VALUES (?, ?, ?, ?)",
+      args: [params.nonce, pot.owner_public_key, createdAt, createdAt],
+    });
+    await tx.execute({
+      sql: `INSERT INTO pending_payments (id, pot_id, amount_units, token, purpose, requested_by, status, approved_by, approved_at, tx_hash, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, NULL, ?)`,
+      args: [params.id, params.potId, params.amountUnits, pot.token, params.purpose, pot.owner_public_key, createdAt],
+    });
+    await tx.commit();
+  } catch (e) {
+    await tx.rollback();
+    throw e;
+  }
+  const created = (await listPendingPayments(client, params.potId)).find((row) => row.id === params.id);
+  if (!created) throw new Error("Pending payment could not be stored.");
+  return { ok: true, pending: created };
+}
+
+export type ApprovePendingResult =
+  | { ok: true; pending: PendingRow }
+  | { ok: false; reason: "not_found" | "not_guardian" | "bad_signature" | "nonce_reused" | "stale_timestamp" | "already_decided" };
+
+export async function approvePendingPayment(
+  client: Client,
+  params: {
+    pendingId: string;
+    approverPublicKey: string;
+    nonce: string;
+    timestamp: number;
+    signatureBase64: string;
+    now?: Date;
+  },
+): Promise<ApprovePendingResult> {
+  const now = params.now ?? new Date();
+  if (Math.abs(now.getTime() - params.timestamp) > INVITE_WINDOW_MS) return { ok: false, reason: "stale_timestamp" };
+  const found = await client.execute({ sql: "SELECT * FROM pending_payments WHERE id = ?", args: [params.pendingId] });
+  const pending = rows<PendingRow>(found)[0];
+  if (!pending) return { ok: false, reason: "not_found" };
+  if (pending.status !== "pending") return { ok: false, reason: "already_decided" };
+
+  const memberResult = await client.execute({
+    sql: "SELECT role FROM members WHERE pot_id = ? AND public_key = ?",
+    args: [pending.pot_id, params.approverPublicKey],
+  });
+  const member = rows<{ role: string }>(memberResult)[0];
+  if (!member || member.role !== "guardian") return { ok: false, reason: "not_guardian" };
+
+  let valid = false;
+  try {
+    const guardian = Keypair.fromPublicKey(params.approverPublicKey);
+    const message = Buffer.from(approveSigningMessage(params.pendingId, params.nonce, params.timestamp), "utf8");
+    valid = guardian.verify(message, Buffer.from(params.signatureBase64, "base64"));
+  } catch {
+    valid = false;
+  }
+  if (!valid) return { ok: false, reason: "bad_signature" };
+
+  const approvedAt = now.toISOString();
+  const tx = await client.transaction("write");
+  try {
+    const existing = await tx.execute({ sql: "SELECT nonce FROM nonces WHERE nonce = ?", args: [params.nonce] });
+    if (existing.rows.length > 0) {
+      await tx.rollback();
+      return { ok: false, reason: "nonce_reused" };
+    }
+    await tx.execute({
+      sql: "INSERT INTO nonces (nonce, owner_public_key, created_at, used_at) VALUES (?, ?, ?, ?)",
+      args: [params.nonce, params.approverPublicKey, approvedAt, approvedAt],
+    });
+    await tx.execute({
+      sql: "UPDATE pending_payments SET status = 'approved', approved_by = ?, approved_at = ? WHERE id = ?",
+      args: [params.approverPublicKey, approvedAt, params.pendingId],
+    });
+    await tx.commit();
+  } catch (e) {
+    await tx.rollback();
+    throw e;
+  }
+  const updated = (await listPendingPayments(client, pending.pot_id)).find((row) => row.id === params.pendingId);
+  if (!updated) throw new Error("Pending payment could not be updated.");
+  return { ok: true, pending: updated };
+}
+
+export type ExecutePendingResult =
+  | { ok: true; pending: PendingRow }
+  | { ok: false; reason: "not_found" | "not_approved" | "payment_missing" };
+
+export async function executePendingPayment(
+  client: Client,
+  params: { pendingId: string; txHash: string },
+): Promise<ExecutePendingResult> {
+  const found = await client.execute({ sql: "SELECT * FROM pending_payments WHERE id = ?", args: [params.pendingId] });
+  const pending = rows<PendingRow>(found)[0];
+  if (!pending) return { ok: false, reason: "not_found" };
+  if (pending.status !== "approved") return { ok: false, reason: "not_approved" };
+  const payment = await client.execute({
+    sql: "SELECT tx_hash FROM payments WHERE tx_hash = ? AND pot_id = ? AND kind = 'spend'",
+    args: [params.txHash.toLowerCase(), pending.pot_id],
+  });
+  if (payment.rows.length === 0) return { ok: false, reason: "payment_missing" };
+  await client.execute({
+    sql: "UPDATE pending_payments SET status = 'executed', tx_hash = ? WHERE id = ?",
+    args: [params.txHash.toLowerCase(), params.pendingId],
+  });
+  const updated = (await listPendingPayments(client, pending.pot_id)).find((row) => row.id === params.pendingId);
+  if (!updated) throw new Error("Pending payment could not be updated.");
+  return { ok: true, pending: updated };
 }
