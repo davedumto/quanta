@@ -5,6 +5,7 @@ import {
   Networks,
   Operation,
   TransactionBuilder,
+  StrKey,
   authorizeEntry,
   rpc,
   xdr,
@@ -65,9 +66,18 @@ export async function generateGuardianKeys(): Promise<GeneratedGuardianKeys> {
 
 function authEntryAddress(entry: any): string | null {
   try {
-    const creds = entry.credentials();
-    if (typeof creds.address !== "function") return null;
-    return Address.fromScAddress(creds.address()).toString();
+    const creds = typeof entry.credentials === "function" ? entry.credentials() : entry.credentials;
+    const credType = creds?.switch?.().name ?? creds?.type;
+    if (credType !== "sorobanCredentialsAddress") return null;
+    const address = typeof creds.address === "function" ? creds.address() : creds.address;
+    const scAddr = typeof address.address === "function" ? address.address() : address.address;
+    const scType = scAddr?.switch?.().name ?? scAddr?.type;
+    if (scType !== "scAddressTypeAccount") return null;
+    const accountId = typeof scAddr.accountId === "function" ? scAddr.accountId() : scAddr.accountId;
+    const ed = accountId?.ed25519?.value ?? accountId?.ed25519?.() ?? accountId?.ed25519;
+    if (!ed) return null;
+    const bytes = ed instanceof Uint8Array ? ed : Uint8Array.from(ed);
+    return StrKey.encodeEd25519PublicKey(bytes as unknown as Buffer);
   } catch {
     return null;
   }

@@ -728,6 +728,7 @@ function PotPageInner() {
                   </div>
                 )}
                 {setGuardianResult && <p className="app-status-text" style={{ marginTop: 8 }}>{setGuardianResult}</p>}
+                {guardianTxError && !chainGuardianIsJoined && <p className="app-status-text" role="alert" style={{ marginTop: 8 }}>{guardianTxError}</p>}
 
                 {joinedGuardian && chainGuardianIsJoined && (
                   <div style={{ marginTop: 12 }}>
