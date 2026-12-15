@@ -2,9 +2,6 @@
 
 Post-quantum custody policies for long-lived Stellar treasuries, built on Protocol 30 ("Bell") with CAP-0087 ML-DSA host functions.
 
-> ⚠️ Testnet only. Not audited. No real funds.
-
-The team began building locally on 13 December 2026 at about 18:30 WAT, before the submission window opened at 17:00 WAT on 14 December 2026. The git history begins on the date of the first commit, and earlier work is not in git.
 
 ## Build
 
