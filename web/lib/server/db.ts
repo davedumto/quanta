@@ -46,6 +46,13 @@ CREATE TABLE IF NOT EXISTS payments (
   confirmed_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS nonces (
+  nonce TEXT PRIMARY KEY,
+  owner_public_key TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  used_at TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_members_pot ON members(pot_id);
 CREATE INDEX IF NOT EXISTS idx_invites_pot ON invites(pot_id);
 CREATE INDEX IF NOT EXISTS idx_payments_pot ON payments(pot_id);

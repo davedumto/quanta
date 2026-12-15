@@ -1,5 +1,7 @@
+import { Keypair } from "@stellar/stellar-sdk";
 import type { Client } from "@libsql/client";
 import { inviteStatus } from "./invite";
+import { inviteSigningMessage } from "../inviteMessage";
 
 export type TokenSymbolDb = "XLM" | "USDC";
 export type MemberRole = "owner" | "guardian" | "member";
@@ -203,4 +205,69 @@ export async function getPotDetails(client: Client, potId: string): Promise<PotD
     invites: invites.map((i) => ({ role: i.role, created_at: i.created_at, expires_at: i.expires_at, status: inviteStatus(i) })),
     payments,
   };
+}
+
+export type CreateSignedInviteResult =
+  | { ok: true; tokenHash: string; potId: string; role: MemberRole; createdAt: string; expiresAt: string }
+  | { ok: false; reason: "pot_missing" | "bad_signature" | "nonce_reused" | "stale_timestamp" };
+
+const INVITE_WINDOW_MS = 5 * 60 * 1000;
+
+/**
+ * Verifies an owner-signed invite request and, in one transaction, stores
+ * the invite (hash only) and marks its nonce used. A replayed request —
+ * same nonce — is refused even inside the timestamp window.
+ */
+export async function createSignedInvite(
+  client: Client,
+  params: {
+    potId: string;
+    nonce: string;
+    timestamp: number;
+    signatureBase64: string;
+    role: MemberRole;
+    tokenHash: string;
+    now?: Date;
+  },
+): Promise<CreateSignedInviteResult> {
+  const now = params.now ?? new Date();
+  if (Math.abs(now.getTime() - params.timestamp) > INVITE_WINDOW_MS) {
+    return { ok: false, reason: "stale_timestamp" };
+  }
+  const pot = await getPot(client, params.potId);
+  if (!pot) return { ok: false, reason: "pot_missing" };
+
+  let valid = false;
+  try {
+    const owner = Keypair.fromPublicKey(pot.owner_public_key);
+    const message = Buffer.from(inviteSigningMessage(params.potId, params.nonce, params.timestamp), "utf8");
+    valid = owner.verify(message, Buffer.from(params.signatureBase64, "base64"));
+  } catch {
+    valid = false;
+  }
+  if (!valid) return { ok: false, reason: "bad_signature" };
+
+  const createdAt = now.toISOString();
+  const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const tx = await client.transaction("write");
+  try {
+    const existing = await tx.execute({ sql: "SELECT nonce, used_at FROM nonces WHERE nonce = ?", args: [params.nonce] });
+    if (existing.rows.length > 0) {
+      await tx.rollback();
+      return { ok: false, reason: "nonce_reused" };
+    }
+    await tx.execute({
+      sql: "INSERT INTO nonces (nonce, owner_public_key, created_at, used_at) VALUES (?, ?, ?, ?)",
+      args: [params.nonce, pot.owner_public_key, createdAt, createdAt],
+    });
+    await tx.execute({
+      sql: "INSERT INTO invites (token_hash, pot_id, role, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, ?, NULL)",
+      args: [params.tokenHash, params.potId, params.role, createdAt, expiresAt],
+    });
+    await tx.commit();
+  } catch (e) {
+    await tx.rollback();
+    throw e;
+  }
+  return { ok: true, tokenHash: params.tokenHash, potId: params.potId, role: params.role, createdAt, expiresAt };
 }

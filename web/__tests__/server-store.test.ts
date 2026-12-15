@@ -1,8 +1,12 @@
+// @vitest-environment node
 import { createClient } from "@libsql/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runMigration } from "@/lib/server/db";
+import { Keypair } from "@stellar/stellar-sdk";
+import { inviteSigningMessage } from "@/lib/inviteMessage";
 import {
   acceptInvite,
+  createSignedInvite,
   getPotDetails,
   insertInvite,
   insertPayment,
@@ -153,6 +157,63 @@ function fakeFetch(tx: unknown, ops: unknown[]) {
     return { ok: true, status: 200, json: async () => body } as any;
   });
 }
+
+describe("signed invite creation with stored nonces", () => {
+  it("refuses a replayed signed request (same nonce) and accepts a fresh nonce", async () => {
+    const client = await freshClient();
+    const owner = Keypair.random();
+    await upsertPot(client, { ...POT, owner_public_key: owner.publicKey() });
+
+    const now = new Date("2026-12-15T12:00:00.000Z");
+    const timestamp = now.getTime();
+    const sign = (nonce: string) =>
+      Buffer.from(owner.sign(Buffer.from(inviteSigningMessage(POT.pot_id, nonce, timestamp), "utf8"))).toString("base64");
+
+    const first = await createSignedInvite(client, {
+      potId: POT.pot_id,
+      nonce: "nonce-1",
+      timestamp,
+      signatureBase64: sign("nonce-1"),
+      role: "guardian",
+      tokenHash: hashInviteToken("token-one"),
+      now,
+    });
+    expect(first.ok).toBe(true);
+
+    const replay = await createSignedInvite(client, {
+      potId: POT.pot_id,
+      nonce: "nonce-1",
+      timestamp,
+      signatureBase64: sign("nonce-1"),
+      role: "guardian",
+      tokenHash: hashInviteToken("token-two"),
+      now,
+    });
+    expect(replay).toEqual({ ok: false, reason: "nonce_reused" });
+
+    const fresh = await createSignedInvite(client, {
+      potId: POT.pot_id,
+      nonce: "nonce-2",
+      timestamp,
+      signatureBase64: sign("nonce-2"),
+      role: "guardian",
+      tokenHash: hashInviteToken("token-three"),
+      now,
+    });
+    expect(fresh.ok).toBe(true);
+
+    const badSig = await createSignedInvite(client, {
+      potId: POT.pot_id,
+      nonce: "nonce-3",
+      timestamp,
+      signatureBase64: Buffer.from(new Uint8Array(64)).toString("base64"),
+      role: "guardian",
+      tokenHash: hashInviteToken("token-four"),
+      now,
+    });
+    expect(badSig).toEqual({ ok: false, reason: "bad_signature" });
+  });
+});
 
 describe("Horizon payment verification (fixtures, no network)", () => {
   const recipient = "GD3LJE524IQYI6H5HVM2CVP23LUJVQ3XZ3PP22MBWYDLXWIXXQPT5FPT";
