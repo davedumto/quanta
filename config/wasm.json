@@ -1,8 +1,9 @@
 {
   "network": "testnet",
-  "wasm_hash": "99467d0d0c6cb348c8cba4c0d53155692b868badd9912d4288bf31cf1fcaa9bb",
-  "upload_tx": "cb8ab6620a44f23f8947de13ee8da71b605a8d79c6d95c9ad0539ee1d6521f9e",
-  "uploaded_at": "2026-12-14T11:04:23Z",
-  "wasm_size_bytes": 13078,
-  "note": "Upload is skipped when wasm_hash is already on-chain (content-addressed). Re-upload with: stellar contract upload --source <key> --network testnet --wasm target/wasm32v1-none/release/quanta_vault.wasm"
+  "wasm_hash": "b31c13e51e06fc46a77c81333134708a68f98604ddbba1fda6b547bf0e61301e",
+  "upload_tx": "8558fb48de998d40a78ef08a25f21c340e40eb31488e6c5366334631ba92363c",
+  "uploaded_at": "2026-12-15T00:00:00Z",
+  "wasm_size_bytes": 13236,
+  "previous_wasm_hash": "99467d0d0c6cb348c8cba4c0d53155692b868badd9912d4288bf31cf1fcaa9bb",
+  "note": "Token-binding fix (WrongToken check). Upload is skipped when wasm_hash is already on-chain (content-addressed). Re-upload with: stellar contract upload --source <key> --network testnet --wasm target/wasm32v1-none/release/quanta_vault.wasm"
 }
