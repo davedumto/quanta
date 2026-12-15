@@ -72,8 +72,9 @@ export type CreatePotResult = {
   deployHash: string;
   initializeHash: string;
   addSlotHash: string;
-  /** Token chosen for this pot. Stored with the record; the app always passes
-   * the matching SAC to fund/pay. Token choice is not claimed as enforced on-chain. */
+  /** Token chosen for this pot, stored on the browser pot record. The patched
+   * contract checks that token_id matches the signed payload; the record
+   * itself is still local to one browser. */
   token: TokenSymbol;
   caps: { perTx: bigint; perPeriod: bigint; periodS: bigint };
 };

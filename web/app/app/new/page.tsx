@@ -348,8 +348,8 @@ export default function NewPotPage() {
                     Public addresses are shown; secrets are never displayed. No secret is sent to any server.
                   </p>
                   <p className="muted">
-                    The token is an app-level setting recorded with this browser&apos;s pot. The app always passes the
-                    matching SAC; we do not claim the token choice is enforced on-chain.
+                    The patched contract checks that the token_id matches the signed payload. The app still stores
+                    the token on the pot record in this browser, so a pot record is local to one browser.
                   </p>
                 </div>
               )}

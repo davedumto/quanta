@@ -157,8 +157,8 @@ describe("/app/new", () => {
 
     await screen.findByText("CUSDCPOTUSDCPOTUSDCPOTUSDCPOTUSDCPOTUSDCPOTUSDCPOTUSDCPOTUSDC");
     expect(createPotMock).toHaveBeenCalledWith(expect.objectContaining({ token: "USDC" }));
-    expect(screen.getByText(/the app always passes the matching sac/i)).toBeTruthy();
-    expect(screen.getByText(/do not claim the token choice is enforced on-chain/i)).toBeTruthy();
+    expect(screen.getByText(/patched contract checks that the token_id matches the signed payload/i)).toBeTruthy();
+    expect(screen.getByText(/pot record is local to one browser/i)).toBeTruthy();
 
     const stored = loadPot("CUSDCPOTUSDCPOTUSDCPOTUSDCPOTUSDCPOTUSDCPOTUSDCPOTUSDCPOTUSDC");
     expect(stored?.token).toBe("USDC");
