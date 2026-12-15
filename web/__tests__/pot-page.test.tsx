@@ -8,6 +8,19 @@ const { readPotStateMock, readKeySlotsMock, readTokenBalanceMock } = vi.hoisted(
   readTokenBalanceMock: vi.fn(),
 }));
 
+vi.mock("../components/PotScene", () => ({
+  default: ({ name, fillFraction: f }: { name: string; fillFraction: number | null }) => (
+    <div data-testid="pot-scene" data-fill={f === null ? "unknown" : String(f)}>{name}</div>
+  ),
+  usePrefersReducedMotion: () => false,
+  clampFillFraction: (v: number | null) => v,
+  fillFraction: () => null,
+}));
+
+vi.mock("lottie-react", () => ({
+  Lottie: () => <span data-testid="tick-animation" />,
+}));
+
 vi.mock("../lib/readPot", () => ({
   readPotState: (...args: unknown[]) => readPotStateMock(...args),
   readKeySlots: (...args: unknown[]) => readKeySlotsMock(...args),
@@ -110,6 +123,7 @@ describe("/app/pot/[id]", () => {
     expect(await screen.findByRole("heading", { name: "School fees" })).toBeTruthy();
     expect(screen.getByText(/XLM pot/i)).toBeTruthy();
     expect(await screen.findByText("20 XLM")).toBeTruthy();
+    expect(screen.getByTestId("pot-scene").getAttribute("data-fill")).toBe("0.6666");
     expect(screen.getByText(/15 XLM of 30 XLM used this month/i)).toBeTruthy();
     expect(screen.getByRole("progressbar", { name: /monthly limit used/i }).getAttribute("aria-valuenow")).toBe("50");
 

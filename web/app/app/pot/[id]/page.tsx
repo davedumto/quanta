@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { MotionConfig, AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
 import { readKeySlots, readPotState, readTokenBalance, type KeySlot, type PotState } from "../../../../lib/readPot";
 import {
   appendActivity,
@@ -21,6 +23,34 @@ import {
 } from "../../../../lib/potActions";
 import { formatAmount, formatUnits, parseUnits, type TokenSymbol } from "../../../../lib/amounts";
 import { CopyButton, ShortIdWithCopy, formatFriendlyDate, shortId } from "../../ui";
+import { fillFraction } from "../../../../components/fill";
+import { pollBalanceValue } from "../../../../lib/balanceRetry";
+import Tick from "../../../../components/Tick";
+import { usePrefersReducedMotion } from "../../../../components/usePrefersReducedMotion";
+
+// The 3D viewer (three.js) loads only on this page.
+const PotScene = dynamic(() => import("../../../../components/PotScene"), { ssr: false });
+
+function AnimatedBalance({ units, token, reduced }: { units: bigint | null; token: TokenSymbol | null; reduced: boolean }) {
+  const motionValue = useMotionValue(0);
+  const text = useTransform(motionValue, (v) => formatAmount(BigInt(Math.round(v)), token));
+  useEffect(() => {
+    if (units === null) return;
+    const target = Number(units);
+    if (reduced) {
+      motionValue.set(target);
+      return;
+    }
+    const controls = animate(motionValue, target, { duration: 0.6, ease: "easeOut" });
+    return () => controls.stop();
+  }, [units, reduced, motionValue]);
+  if (units === null) return <p className="app-pot-balance" style={{ fontSize: 40 }}>{token ? "…" : "Not available here"}</p>;
+  return (
+    <motion.p className="app-pot-balance" style={{ fontSize: 40 }} aria-label={formatAmount(units, token)}>
+      {text}
+    </motion.p>
+  );
+}
 
 function ResultNote({ title, result }: { title: string; result: ActionResult }) {
   const tone = result.status === "SUCCESS" ? "app-success" : result.status === "FAILED" ? "app-error" : "";
@@ -44,6 +74,7 @@ function ResultNote({ title, result }: { title: string; result: ActionResult }) 
       )}
       {result.status === "SUCCESS" && result.hash && (
         <p className="app-status-text" style={{ marginTop: 6 }}>
+          <Tick />{" "}
           <a className="scene-link" href={result.explorer} target="_blank" rel="noopener noreferrer">
             View transaction on explorer
           </a>
@@ -64,6 +95,8 @@ function PotPageInner() {
   const [loading, setLoading] = useState(true);
   const [pot, setPot] = useState<StoredPot | null>(null);
   const [balance, setBalance] = useState<bigint | null>(null);
+  const [balanceUpdating, setBalanceUpdating] = useState(false);
+  const reducedMotion = usePrefersReducedMotion();
   const [activity, setActivity] = useState<PotActivity[]>([]);
   const [panel, setPanel] = useState<PanelKind>(null);
   const [amountText, setAmountText] = useState("");
@@ -113,6 +146,24 @@ function PotPageInner() {
       setBalance(await readTokenBalance(record.contractId, record.tokenSacId));
     } catch {
       // Keep the last known balance; the action result still reports its own read.
+    }
+  };
+
+  // After a confirmed payment, re-read until the balance matches the value
+  // expected from that transaction, so a stale figure is never final.
+  const refreshBalanceWithRetry = async (record: StoredPot, expected: bigint | null) => {
+    setBalanceUpdating(true);
+    try {
+      const value = await pollBalanceValue(
+        () => readTokenBalance(record.contractId, record.tokenSacId),
+        expected,
+        { attempts: 3, delayMs: 1500, onRead: (v) => setBalance(v) },
+      );
+      setBalance(value);
+    } catch {
+      // Keep the last known balance.
+    } finally {
+      setBalanceUpdating(false);
     }
   };
 
@@ -185,7 +236,8 @@ function PotPageInner() {
       if (result.balance !== undefined) setBalance(result.balance);
       setPanel(null);
       await refreshState();
-      await refreshBalance(pot);
+      const before = balance;
+      await refreshBalanceWithRetry(pot, result.balance ?? (before !== null ? before + amount : null));
     }
     setFundBusy(false);
   };
@@ -215,7 +267,8 @@ function PotPageInner() {
       }
       setPanel(null);
       await refreshState();
-      await refreshBalance(pot);
+      const before = balance;
+      await refreshBalanceWithRetry(pot, before !== null ? before - amount : null);
     }
     setPayBusy(false);
   };
@@ -284,6 +337,7 @@ function PotPageInner() {
       </header>
 
       <main className="app-main">
+        <MotionConfig reducedMotion="user">
         <div className="container app-stack">
           <section className="app-card">
             <p className="app-kicker">{token ? `${token} pot` : "Family pot"}</p>
@@ -297,6 +351,14 @@ function PotPageInner() {
               )}
             </p>
 
+            <div style={{ marginTop: 16 }}>
+              <PotScene
+                name={pot?.name ?? "Family pot"}
+                balanceLabel={balance !== null ? formatAmount(balance, token) : "Updating balance…"}
+                fillFraction={fillFraction(balance, state?.perPeriodCap ?? null)}
+              />
+            </div>
+
             {loading && <p className="muted" style={{ marginTop: 14 }}>Reading this pot…</p>}
             {error && (
               <div className="app-status app-error" aria-live="polite" style={{ marginTop: 14 }}>
@@ -308,9 +370,8 @@ function PotPageInner() {
             {state && !error && (
               <>
                 <p className="app-kicker" style={{ marginTop: 18 }}>Balance</p>
-                <p className="app-pot-balance" style={{ fontSize: 40 }}>
-                  {balance !== null ? formatAmount(balance, token) : token ? "…" : "Not available here"}
-                </p>
+                <AnimatedBalance units={balance} token={token} reduced={reducedMotion} />
+                {balanceUpdating && <p className="muted" style={{ marginTop: 2 }}>Updating balance…</p>}
 
                 <p className="app-status-text" style={{ marginTop: 16 }}>
                   <strong>Monthly limit:</strong> {formatAmount(spent, token)} of {formatAmount(monthlyCap, token)} used this month
@@ -323,7 +384,12 @@ function PotPageInner() {
                   aria-valuemax={100}
                   aria-valuenow={Math.round(meterPercent)}
                 >
-                  <div className="app-meter-fill" style={{ width: `${meterPercent}%` }} />
+                  <motion.div
+                    className="app-meter-fill"
+                    initial={reducedMotion ? false : { width: "0%" }}
+                    animate={{ width: `${meterPercent}%` }}
+                    transition={{ duration: 0.8, ease: "easeOut" }}
+                  />
                 </div>
                 <p className="muted" style={{ marginTop: 6 }}>
                   One payment can be up to {formatAmount(state.perTxCap, token)}.
@@ -357,8 +423,17 @@ function PotPageInner() {
                   </button>
                 </div>
 
+                <AnimatePresence>
                 {panel && (
-                  <div className="app-panel" role="group" aria-label={panel === "fund" ? "Add money" : "Pay school fees"}>
+                  <motion.div
+                    className="app-panel"
+                    role="group"
+                    aria-label={panel === "fund" ? "Add money" : "Pay school fees"}
+                    initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                    transition={{ duration: 0.25, ease: "easeOut" }}
+                  >
                     <h3 style={{ margin: 0, fontFamily: "var(--font-display), Georgia, serif" }}>
                       {panel === "fund" ? "Add money" : "Pay school fees"}
                     </h3>
@@ -390,8 +465,9 @@ function PotPageInner() {
                         Cancel
                       </button>
                     </div>
-                  </div>
+                  </motion.div>
                 )}
+                </AnimatePresence>
 
                 {fundResult && <ResultNote title="Added money" result={fundResult} />}
                 {payResult && <ResultNote title="Paid school fees" result={payResult} />}
@@ -519,6 +595,7 @@ function PotPageInner() {
             </details>
           )}
         </div>
+        </MotionConfig>
       </main>
 
       <footer className="footer demo-footer">

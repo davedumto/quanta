@@ -2,6 +2,9 @@
 
 import { Component, Suspense, useMemo, type ReactNode } from "react";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
+import { clampFillFraction } from "./fill";
+
+export { clampFillFraction, fillFraction } from "./fill";
 
 export { usePrefersReducedMotion };
 import { Canvas } from "@react-three/fiber";
@@ -13,18 +16,6 @@ export const POT_MODEL_URL = "/models/old_pot.glb";
 const MODEL_HEIGHT = 6.068;
 const MODEL_BASE_Y = 0.1;
 const LIQUID_RADIUS = 2.05;
-
-/** Clamps a balance/limit fraction to [0, 1]. Unknown or invalid stays null. */
-export function clampFillFraction(value: number | null | undefined): number | null {
-  if (value === null || value === undefined || !Number.isFinite(value)) return null;
-  return Math.min(1, Math.max(0, value));
-}
-
-/** Balance fraction of the monthly limit, or null when either value is unknown. */
-export function fillFraction(balance: bigint | null, monthlyLimit: bigint | null): number | null {
-  if (balance === null || monthlyLimit === null || monthlyLimit <= BigInt(0)) return null;
-  return clampFillFraction(Number((balance * BigInt(10000)) / monthlyLimit) / 10000);
-}
 
 /** Which ambient motion the scene may run. Dragging always works. */
 export function sceneMotionSettings(reducedMotion: boolean) {
