@@ -414,6 +414,15 @@ impl QuantaVault {
             if p.vault_tag != 0x01 || p.vault_raw != cid_raw { panic!("WrongVault"); }
         }
 
+        // 0b. Token binding: token_id argument must match the token encoded in the signed payload.
+        //     SAC addresses are always C-type (tag 0x01). Same XDR layout as vault check.
+        {
+            let tid_xdr = token_id.clone().to_xdr(&env);
+            let mut tid_raw = [0u8; 32];
+            for i in 0..32usize { tid_raw[i] = tid_xdr.get((8 + i) as u32).unwrap(); }
+            if p.token_tag != 0x01 || p.token_raw != tid_raw { panic!("WrongToken"); }
+        }
+
         // 1. Expiry
         if now > expiry_s { panic!("PayloadExpired"); }
 

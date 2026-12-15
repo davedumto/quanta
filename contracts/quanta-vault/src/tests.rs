@@ -1121,3 +1121,160 @@ fn e2e_spend_tier44_fixture_key() {
     assert_eq!(bal, 50_000_000, "tier44 fixture key: wrong balance after spend");
 }
 
+
+// ── Token-binding tests (WrongToken check added in spend) ─────────────────────
+
+// Helper: build a payload signing over a *different* token than the one passed to spend.
+fn build_payload_with_token(
+    env: &Env,
+    vault: &Address,
+    token: &Address,
+    recipient: &Address,
+    amount: i128,
+    nonce: u64,
+    expiry_s: u64,
+) -> Bytes {
+    build_payload_139(env, vault, token, recipient, amount, nonce, expiry_s)
+}
+
+// Case 27: token_binding_xlm_matching_ok
+// Payload signed with XLM SAC; spend called with the same XLM SAC → must succeed.
+#[test]
+fn token_binding_xlm_matching_ok() {
+    let ctx = Ctx::new(100_000_000, 300_000_000);
+    let recipient = Address::generate(&ctx.env);
+    // payload_to encodes ctx.sac as the token; spend also uses ctx.sac — they match.
+    ctx.spend_grace_ed(50_000_000, 1, &recipient);
+    let bal = TokenClient::new(&ctx.env, &ctx.sac).balance(&recipient);
+    assert_eq!(bal, 50_000_000);
+}
+
+// Case 28: token_binding_usdc_matching_ok
+// Payload signed with a second SAC (stand-in for USDC); spend called with same SAC → must succeed.
+#[test]
+fn token_binding_usdc_matching_ok() {
+    let env = Env::default();
+    env.mock_all_auths();
+
+    // Primary SAC (XLM stand-in) registered but unused in this spend.
+    let sac_admin1 = Address::generate(&env);
+    let sac1 = env.register_stellar_asset_contract_v2(sac_admin1.clone());
+
+    // Secondary SAC (USDC stand-in).
+    let sac_admin2 = Address::generate(&env);
+    let sac2 = env.register_stellar_asset_contract_v2(sac_admin2.clone());
+    let sac2_id = sac2.address();
+    StellarAssetClient::new(&env, &sac2_id).mint(&Address::generate(&env), &1i128); // keep SAC alive
+
+    let owner    = Address::generate(&env);
+    let guardian = Address::generate(&env);
+    let ed_sk = ed25519_dalek::SigningKey::from_bytes(&[1u8; 32]);
+    let ed_pk: BytesN<32> = BytesN::from_array(&env, ed_sk.verifying_key().as_bytes());
+
+    let cid = env.register(QuantaVault, ());
+    let client = QuantaVaultClient::new(&env, &cid);
+    client.initialize(&owner, &guardian, &ed_pk, &100_000_000i128, &300_000_000i128);
+
+    // Mint USDC-stand-in to vault.
+    StellarAssetClient::new(&env, &sac2_id).mint(&cid, &1_000_000_000i128);
+
+    let recipient = Address::generate(&env);
+    let now = env.ledger().timestamp();
+    let expiry = now + 300;
+    // Payload encodes sac2 as the token.
+    let payload = build_payload_with_token(&env, &cid, &sac2_id, &recipient, 50_000_000, 1, expiry);
+    use ed25519_dalek::Signer;
+    let mut raw_bytes = std::vec::Vec::with_capacity(payload.len() as usize);
+    for b in payload.iter() { raw_bytes.push(b); }
+    let sig_bytes = ed_sk.sign(&raw_bytes);
+    let sig: BytesN<64> = BytesN::from_array(&env, &sig_bytes.to_bytes());
+
+    // spend with sac2 as token_id — must succeed because payload also encodes sac2.
+    client.spend(&payload, &sac2_id, &recipient, &Some(sig), &None, &None, &None);
+    let bal = TokenClient::new(&env, &sac2_id).balance(&recipient);
+    assert_eq!(bal, 50_000_000);
+}
+
+// Case 29: token_binding_xlm_payload_usdc_token_id_rejected
+// Payload signed over XLM SAC; spend called with USDC SAC as token_id → WrongToken.
+#[test]
+#[should_panic(expected = "WrongToken")]
+fn token_binding_xlm_payload_usdc_token_id_rejected() {
+    let env = Env::default();
+    env.mock_all_auths();
+
+    let sac_admin1 = Address::generate(&env);
+    let sac1 = env.register_stellar_asset_contract_v2(sac_admin1.clone());
+    let sac1_id = sac1.address();
+
+    let sac_admin2 = Address::generate(&env);
+    let sac2 = env.register_stellar_asset_contract_v2(sac_admin2.clone());
+    let sac2_id = sac2.address();
+
+    let owner    = Address::generate(&env);
+    let guardian = Address::generate(&env);
+    let ed_sk = ed25519_dalek::SigningKey::from_bytes(&[1u8; 32]);
+    let ed_pk: BytesN<32> = BytesN::from_array(&env, ed_sk.verifying_key().as_bytes());
+
+    let cid = env.register(QuantaVault, ());
+    let client = QuantaVaultClient::new(&env, &cid);
+    client.initialize(&owner, &guardian, &ed_pk, &100_000_000i128, &300_000_000i128);
+
+    StellarAssetClient::new(&env, &sac1_id).mint(&cid, &1_000_000_000i128);
+    StellarAssetClient::new(&env, &sac2_id).mint(&cid, &1_000_000_000i128);
+
+    let recipient = Address::generate(&env);
+    let now = env.ledger().timestamp();
+    // Payload encodes sac1 (XLM stand-in) as the token.
+    let payload = build_payload_with_token(&env, &cid, &sac1_id, &recipient, 50_000_000, 1, now + 300);
+    use ed25519_dalek::Signer;
+    let mut raw_bytes = std::vec::Vec::with_capacity(payload.len() as usize);
+    for b in payload.iter() { raw_bytes.push(b); }
+    let sig_bytes = ed_sk.sign(&raw_bytes);
+    let sig: BytesN<64> = BytesN::from_array(&env, &sig_bytes.to_bytes());
+
+    // Caller passes sac2 (USDC stand-in) instead — must trap WrongToken.
+    client.spend(&payload, &sac2_id, &recipient, &Some(sig), &None, &None, &None);
+}
+
+// Case 30: token_binding_usdc_payload_xlm_token_id_rejected
+// Payload signed over USDC SAC; spend called with XLM SAC as token_id → WrongToken.
+#[test]
+#[should_panic(expected = "WrongToken")]
+fn token_binding_usdc_payload_xlm_token_id_rejected() {
+    let env = Env::default();
+    env.mock_all_auths();
+
+    let sac_admin1 = Address::generate(&env);
+    let sac1 = env.register_stellar_asset_contract_v2(sac_admin1.clone());
+    let sac1_id = sac1.address();
+
+    let sac_admin2 = Address::generate(&env);
+    let sac2 = env.register_stellar_asset_contract_v2(sac_admin2.clone());
+    let sac2_id = sac2.address();
+
+    let owner    = Address::generate(&env);
+    let guardian = Address::generate(&env);
+    let ed_sk = ed25519_dalek::SigningKey::from_bytes(&[1u8; 32]);
+    let ed_pk: BytesN<32> = BytesN::from_array(&env, ed_sk.verifying_key().as_bytes());
+
+    let cid = env.register(QuantaVault, ());
+    let client = QuantaVaultClient::new(&env, &cid);
+    client.initialize(&owner, &guardian, &ed_pk, &100_000_000i128, &300_000_000i128);
+
+    StellarAssetClient::new(&env, &sac1_id).mint(&cid, &1_000_000_000i128);
+    StellarAssetClient::new(&env, &sac2_id).mint(&cid, &1_000_000_000i128);
+
+    let recipient = Address::generate(&env);
+    let now = env.ledger().timestamp();
+    // Payload encodes sac2 (USDC stand-in) as the token.
+    let payload = build_payload_with_token(&env, &cid, &sac2_id, &recipient, 50_000_000, 1, now + 300);
+    use ed25519_dalek::Signer;
+    let mut raw_bytes = std::vec::Vec::with_capacity(payload.len() as usize);
+    for b in payload.iter() { raw_bytes.push(b); }
+    let sig_bytes = ed_sk.sign(&raw_bytes);
+    let sig: BytesN<64> = BytesN::from_array(&env, &sig_bytes.to_bytes());
+
+    // Caller passes sac1 (XLM stand-in) instead — must trap WrongToken.
+    client.spend(&payload, &sac1_id, &recipient, &Some(sig), &None, &None, &None);
+}
