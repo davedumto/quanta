@@ -28,6 +28,7 @@ import Tick from "../../../../components/Tick";
 import { usePrefersReducedMotion } from "../../../../components/usePrefersReducedMotion";
 import { approveSigningMessage, freshNonceAndTimestamp, inviteSigningMessage, pendingSigningMessage } from "../../../../lib/inviteMessage";
 import { buildSpendPayload, bytesToHex, hexToBytes } from "../../../../lib/payload";
+import { FREIGHTER_INSTALL_URL, buildWalletFundTx, isValidTxHash, pollTxConfirmed } from "../../../../lib/wallet";
 import { useVisiblePolling } from "../../../../lib/useVisiblePolling";
 import { addKeySlotAsOwner, setGuardianOnChain, signAuthEntryForSigner } from "../../../../lib/guardianKey";
 
@@ -140,6 +141,11 @@ function PotPageInner() {
   const lastChangeAtRef = useRef<number | null>(null);
 
   useEffect(() => {
+    try {
+      setWalletAddress(window.localStorage.getItem(`quanta-vault:wallet:${id}`));
+    } catch {
+      setWalletAddress(null);
+    }
     const loaded = loadPot(id);
     setPot(loaded);
     if (loaded && loaded.contractId === id) {
@@ -469,6 +475,13 @@ function PotPageInner() {
   const [memberKeyHex, setMemberKeyHex] = useState("");
   const [memberKeyBusy, setMemberKeyBusy] = useState(false);
   const [memberKeyResult, setMemberKeyResult] = useState<string | null>(null);
+  const [walletAddress, setWalletAddress] = useState<string | null>(null);
+  const [walletBusy, setWalletBusy] = useState(false);
+  const [walletError, setWalletError] = useState<string | null>(null);
+  const [walletNoExtension, setWalletNoExtension] = useState(false);
+  const [walletNotice, setWalletNotice] = useState<string | null>(null);
+  const [walletAmount, setWalletAmount] = useState("");
+  const [manualHash, setManualHash] = useState("");
 
   const onAddMemberKey = async () => {
     if (!pot || pot.contractId !== id) return;
@@ -637,6 +650,122 @@ function PotPageInner() {
       }
     } finally {
       setPendingBusyId(null);
+    }
+  };
+
+  const connectWallet = async () => {
+    setWalletBusy(true);
+    setWalletError(null);
+    setWalletNoExtension(false);
+    setWalletNotice(null);
+    try {
+      const fw = await import("@stellar/freighter-api");
+      const connected = await fw.isConnected().catch(() => false);
+      if (!connected) {
+        setWalletNoExtension(true);
+        throw new Error("No wallet extension found in this browser.");
+      }
+      const { address, error } = await fw.getAddress();
+      if (error || !address) throw new Error("Wallet connection was cancelled or failed.");
+      setWalletAddress(address);
+      try {
+        window.localStorage.setItem(`quanta-vault:wallet:${id}`, address);
+      } catch {}
+      setWalletNotice(`Connected wallet ${address}.`);
+    } catch (e) {
+      setWalletError(e instanceof Error ? e.message : "Wallet connection failed.");
+    } finally {
+      setWalletBusy(false);
+    }
+  };
+
+  const fundWithWallet = async () => {
+    if (!walletAddress || !token) return;
+    setWalletBusy(true);
+    setWalletError(null);
+    setWalletNotice(null);
+    try {
+      let amount: bigint;
+      try {
+        amount = parseUnits(walletAmount);
+      } catch {
+        throw new Error("Enter an amount above zero, with at most 7 decimal places.");
+      }
+      if (amount <= BigInt(0)) throw new Error("Enter an amount above zero, with at most 7 decimal places.");
+      const { rpc, Networks, TransactionBuilder } = await import("@stellar/stellar-sdk");
+      const server = new rpc.Server("https://soroban-testnet.stellar.org");
+      let account;
+      try {
+        account = await server.getAccount(walletAddress);
+      } catch {
+        throw new Error("This wallet account is not on testnet yet. Fund it with Friendbot first.");
+      }
+      const unsigned = buildWalletFundTx({
+        walletAddress,
+        potId: id,
+        tokenSacId: fundSacId,
+        amountUnits: amount,
+        sequenceNumber: account.sequenceNumber(),
+      });
+      const sim = await server.simulateTransaction(unsigned);
+      if (rpc.Api.isSimulationError(sim)) {
+        throw new Error(`Simulation failed: ${String((sim as unknown as { error?: unknown }).error || "unknown error")}`);
+      }
+      const assembled = rpc.assembleTransaction(unsigned, sim).build();
+      const fw = await import("@stellar/freighter-api");
+      const signed = await fw.signTransaction(assembled.toXDR(), {
+        networkPassphrase: Networks.TESTNET,
+        address: walletAddress,
+      });
+      if (signed.error || !signed.signedTxXdr) throw new Error("Wallet signing was cancelled or failed.");
+      const signedTx = TransactionBuilder.fromXDR(signed.signedTxXdr, Networks.TESTNET);
+      const sent = await server.sendTransaction(signedTx);
+      if (sent.status === "ERROR") {
+        const record = sent as unknown as Record<string, unknown>;
+        throw new Error(`Send failed: ${record.errorResultXdr || JSON.stringify(sent)}`);
+      }
+      const hash = String(sent.hash || "");
+      if (!hash) throw new Error("Send failed: no transaction hash returned.");
+      await pollTxConfirmed(hash);
+      const report = await fetch("/api/payments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ txHash: hash, potId: id, kind: "fund" }),
+      });
+      const reportBody = (await report.json().catch(() => ({}))) as { error?: string };
+      if (!report.ok) throw new Error(reportBody.error || "Payment could not be recorded.");
+      setWalletNotice(`Payment recorded. Transaction ${hash}`);
+      void refreshApiDetails(id);
+      void refreshBalance({ contractId: id, tokenSacId: fundSacId });
+    } catch (e) {
+      setWalletError(e instanceof Error ? e.message : "Wallet payment failed.");
+    } finally {
+      setWalletBusy(false);
+    }
+  };
+
+  const recordManualHash = async () => {
+    setWalletBusy(true);
+    setWalletError(null);
+    setWalletNotice(null);
+    try {
+      const hash = manualHash.trim();
+      if (!isValidTxHash(hash)) throw new Error("Paste a full 64-character transaction hash.");
+      const res = await fetch("/api/payments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ txHash: hash.toLowerCase(), potId: id, kind: "fund" }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error || "That transaction could not be verified for this pot.");
+      setWalletNotice(`Payment recorded. Transaction ${hash.toLowerCase()}`);
+      setManualHash("");
+      void refreshApiDetails(id);
+      void refreshBalance({ contractId: id, tokenSacId: fundSacId });
+    } catch (e) {
+      setWalletError(e instanceof Error ? e.message : "That transaction could not be verified.");
+    } finally {
+      setWalletBusy(false);
     }
   };
 
@@ -940,6 +1069,89 @@ function PotPageInner() {
                   <Link className="btn btn-primary" href="/app/new">Create a pot</Link>
                 </div>
           </section>
+          )}
+
+          {viewerPublicKey && !isOwnerViewer && (
+            <section className="app-card">
+              <p className="app-kicker">Wallet</p>
+              <h2 style={{ margin: "8px 0 10px", fontFamily: "var(--font-display), Georgia, serif" }}>Fund with your wallet</h2>
+              {!walletAddress ? (
+                <>
+                  <p className="muted" style={{ marginTop: 0 }}>
+                    Connect a Stellar wallet on testnet to fund this pot. The app never holds your wallet keys.
+                  </p>
+                  <div className="app-actions">
+                    <button className="btn btn-primary" type="button" disabled={walletBusy} onClick={() => void connectWallet()}>
+                      {walletBusy ? "Connecting…" : "Connect wallet"}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="app-status-text" style={{ marginTop: 0 }}>
+                    Wallet: <span className="mono">{shortId(walletAddress)}</span>{" "}
+                    <CopyButton text={walletAddress} label="Copy wallet address" />
+                  </p>
+                  <div className="app-field">
+                    <label htmlFor="wallet-amount">Amount ({token})</label>
+                    <input
+                      id="wallet-amount"
+                      type="text"
+                      inputMode="decimal"
+                      value={walletAmount}
+                      disabled={walletBusy}
+                      onChange={(e) => setWalletAmount(e.target.value)}
+                    />
+                  </div>
+                  <div className="app-actions">
+                    <button className="btn btn-primary" type="button" disabled={walletBusy} onClick={() => void fundWithWallet()}>
+                      {walletBusy ? "Funding…" : "Fund with wallet"}
+                    </button>
+                    <button
+                      className="btn"
+                      type="button"
+                      disabled={walletBusy}
+                      onClick={() => {
+                        setWalletAddress(null);
+                        try { window.localStorage.removeItem(`quanta-vault:wallet:${id}`); } catch {}
+                      }}
+                    >
+                      Disconnect
+                    </button>
+                  </div>
+                </>
+              )}
+              {walletNoExtension && (
+                <p className="app-status-text" role="alert" style={{ marginTop: 10 }}>
+                  No wallet extension found in this browser. Install{" "}
+                  <a className="scene-link" href={FREIGHTER_INSTALL_URL} target="_blank" rel="noopener noreferrer">
+                    Freighter
+                  </a>{" "}
+                  and reload this page, or paste a transaction hash below.
+                </p>
+              )}
+              {walletError && !walletNoExtension && (
+                <p className="app-status-text" role="alert" style={{ marginTop: 10 }}>{walletError}</p>
+              )}
+              {walletNotice && <p className="app-status-text" style={{ marginTop: 10 }}>{walletNotice}</p>}
+              <div className="app-field" style={{ marginTop: 14 }}>
+                <label htmlFor="manual-tx-hash">Already paid? Paste the transaction hash</label>
+                <input
+                  id="manual-tx-hash"
+                  type="text"
+                  value={manualHash}
+                  disabled={walletBusy}
+                  onChange={(e) => setManualHash(e.target.value)}
+                  style={{ fontFamily: "var(--font-mono), monospace", fontSize: 13 }}
+                />
+                <p className="app-field-hint">We check it on Horizon before recording it.</p>
+              </div>
+              <div className="app-actions">
+                <button className="btn" type="button" disabled={walletBusy} onClick={() => void recordManualHash()}>
+                  Add payment by hash
+                </button>
+              </div>
+            </section>
           )}
 
           {(apiDetails?.pendingPayments ?? []).length > 0 && (
