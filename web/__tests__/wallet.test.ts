@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Account, Address, TransactionBuilder, scValToNative } from "@stellar/stellar-sdk";
+import { Address, scValToNative } from "@stellar/stellar-sdk";
 import { buildWalletFundTx, isValidTxHash, pollTxConfirmed } from "@/lib/wallet";
 
 const WALLET = "GBKSH76BUIEIJV2KK5IUA6AFQ5XMEWGDDQPZPVAAGSFH25WPERLXWZRE";
