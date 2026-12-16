@@ -8,6 +8,7 @@ was removed on request; its packages are no longer dependencies:
 | `motion` | 15.0.3 | MIT |
 | `lottie-react` | 3.1.2 | MIT |
 | `lottie-web` (dependency of `lottie-react`) | 5.13.0 | MIT |
+| `@stellar/freighter-api` | 6.0.1 | Apache-2.0 |
 
 Animation JSON in this repo:
 
