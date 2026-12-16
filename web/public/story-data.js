@@ -3,27 +3,27 @@ window.STORY = {
   network: "testnet",
   network_passphrase: "Test SDF Network ; September 2015",
   banner: "TESTNET ONLY - NOT FOR PRODUCTION USE",
-  contract_id: "CAJBD4JESH4HZOPVBKAG5CE2HNG45HMEY7TDEARJRA3J7KUCEMSHT3K7",
+  contract_id: "CBCQV5Z2DRQ4YGVNAAQGO7LAVZY5FOLVEOLJMXDYWHXQIDTXV2VV2KPV",
   deadline: {
-    armed_at_s: 1797248485,
-    activates_at_s: 1797248545,
+    armed_at_s: 0,
+    activates_at_s: 0,
     mode: "strict"
   },
   passport: {
     json_url: "/passport.json",
-    sha256: "eb88a484aeeddd02",
-    anchor_tx: "70edc2f8af5466ceda7bef281e91a0b1b01cdbe5e5464286ceadafcf21337c7b"
+    sha256: "fc1eb87fdfc694d08d5cec5ebde791c389cc27ac5d04237537b926b6401dd1b8",
+    anchor_tx: "3c199b780cbba9da8469d6afe50461ec968c16922658d6370b8faa63ef436d57"
   },
   sizes: { ed25519_bytes: 64, mldsa65_bytes: 3309 },
   scenes: [
     {
       id: "scene-1",
       title: "The pot",
-      narration: "Vault deployed and initialized on Stellar testnet with owner, guardian, ops Ed25519 key, per-transaction cap, and per-period hard ceiling.",
+      narration: "Family pot vault deployed on Stellar testnet with a parent (owner), a second trusted adult (guardian), and an ops key, plus per-transaction and per-period caps.",
       tx_hash: "2265c77fcbf107652825c92702a5d8840feb53b30946e8353b542f6f8f9a2ae2",
       explorer_url: "https://stellar.expert/explorer/testnet/tx/2265c77fcbf107652825c92702a5d8840feb53b30946e8353b542f6f8f9a2ae2",
       result: "success",
-      step_ref: "3"
+      step_ref: "Step 1"
     },
     {
       id: "scene-2",
@@ -34,52 +34,52 @@ window.STORY = {
       result: "success",
       amount: "50 XLM",
       asset: "XLM",
-      step_ref: "3"
+      step_ref: "Step 2"
     },
     {
       id: "scene-3",
       title: "The drain attempt",
-      narration: "TRAP Unauthorized (expected): ops key alone attempted an over-cap spend. Policy requires owner Ed25519 plus ML-DSA for over-cap moves.",
-      tx_hash: "",
-      explorer_url: "",
+      narration: "Over-cap drain attempted with ops key only (no parent/owner Ed25519, no ML-DSA). The contract refused it on-chain.",
+      tx_hash: "506a03614433ef9eacebe566bf4f4ef776187457310452bf180d303f5c994a91",
+      explorer_url: "https://stellar.expert/explorer/testnet/tx/506a03614433ef9eacebe566bf4f4ef776187457310452bf180d303f5c994a91",
       result: "rejected",
-      step_ref: "1 / 5"
+      step_ref: "Step 3"
     },
     {
       id: "scene-4",
       title: "The raise",
-      narration: "TRAP on-chain (guardian auth absent): owner-only set_caps attempt failed because cap changes require both owner and guardian signatures.",
+      narration: "TRAP on-chain (second trusted adult/guardian auth absent): parent (owner)-only cap change failed because cap changes need both the parent and the second trusted adult.",
       tx_hash: "46e9d7da863d7dc8146f5f5500777c5df7204f15ebbd87b525f7102b37bff131",
       explorer_url: "https://stellar.expert/explorer/testnet/tx/46e9d7da863d7dc8146f5f5500777c5df7204f15ebbd87b525f7102b37bff131",
       result: "rejected",
-      step_ref: "1b"
+      step_ref: "Step 4"
     },
     {
       id: "scene-5",
-      title: "The swap",
-      narration: "Hostile rotation initiated, then guardian canceled it inside the timelock window. The vault kept the existing key path.",
+      title: "The rotation",
+      narration: "A hostile rotation starts, the guardian cancels inside the timelock, and the vault keeps the existing key path.",
       tx_hash: "37e18321752d20eda25b0556bd56f39af1b10b60337a4ebcc209f64c9a835fa9",
       explorer_url: "https://stellar.expert/explorer/testnet/tx/37e18321752d20eda25b0556bd56f39af1b10b60337a4ebcc209f64c9a835fa9",
       result: "canceled",
-      step_ref: "2"
+      step_ref: "Step 5"
     },
     {
       id: "scene-6",
       title: "School fees",
-      narration: "Over-cap spend succeeded with hybrid authorization: owner Ed25519 signature plus ML-DSA-65 signature verified on chain.",
-      tx_hash: "ae9473b10949a956c03436700ce4ef1272b57f43792b9e453d4ff3081934c313",
-      explorer_url: "https://stellar.expert/explorer/testnet/tx/ae9473b10949a956c03436700ce4ef1272b57f43792b9e453d4ff3081934c313",
+      narration: "Over-cap spend approved by the guardian and succeeded with hybrid authorization: the owner's Ed25519 signature plus the guardian's ML-DSA-65 signature from the guardian's stored key slot, verified on chain. A spend with a missing guardian signature, or one from the wrong slot, is rejected.",
+      tx_hash: "3edcdb391eb1db8c731cd33fcd3794e2334263c50b8274ede18444e2e7e889cf",
+      explorer_url: "https://stellar.expert/explorer/testnet/tx/3edcdb391eb1db8c731cd33fcd3794e2334263c50b8274ede18444e2e7e889cf",
       result: "success",
-      step_ref: "6 (+6b)"
+      step_ref: "Step 6"
     },
     {
       id: "scene-7",
       title: "Graduation",
-      narration: "After PQ D-Day, Ed25519-only spend was rejected in strict mode (TRAP: wasm_vm/invalid_action). ML-DSA-65 spend then succeeded.",
-      tx_hash: "c96cfee67d30f046613bc6569a179315b40f4d87e876b700821fcad9cf5d94f6",
-      explorer_url: "https://stellar.expert/explorer/testnet/tx/c96cfee67d30f046613bc6569a179315b40f4d87e876b700821fcad9cf5d94f6",
+      narration: "After PQ D-Day, Ed25519-only spend was rejected in strict mode (TRAP: wasm_vm/invalid_action). The guardian-approved spend then succeeded: owner's Ed25519 signature plus the guardian's ML-DSA-65 signature from the guardian's stored key slot.",
+      tx_hash: "4112e466a078cacce99ac8fce6084bd9c6065f7bd4c1a43fd019a03fcb2d4bf1",
+      explorer_url: "https://stellar.expert/explorer/testnet/tx/4112e466a078cacce99ac8fce6084bd9c6065f7bd4c1a43fd019a03fcb2d4bf1",
       result: "rejected",
-      step_ref: "8-10, 12-13"
+      step_ref: "Step 7"
     }
   ]
 };

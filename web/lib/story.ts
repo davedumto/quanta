@@ -40,7 +40,9 @@ export type SessionData = {
     ops?: string;
     owner?: string;
     guardian?: string;
+    ops_ed_seed_hex?: string;
   };
+  rpc_url?: string;
   play_pot?: boolean;
 };
 
@@ -52,3 +54,16 @@ declare global {
 }
 
 export {};
+
+
+export function formatDeadlineState(deadlineS: number, closeTime: number): { text: string; passed: boolean } {
+  if (!deadlineS || deadlineS <= 0) {
+    return { text: "Not armed.", passed: false };
+  }
+  if (closeTime >= deadlineS) {
+    const ago = closeTime - deadlineS;
+    return { text: `Passed. Expired ${ago} seconds ago (unix ${deadlineS}).`, passed: true };
+  }
+  const inSec = deadlineS - closeTime;
+  return { text: `Armed. Expires in ${inSec} seconds (unix ${deadlineS}).`, passed: false };
+}
