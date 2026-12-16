@@ -10,8 +10,6 @@ import {
 import { RPC_URL } from "./stellar";
 import type { TokenSymbol } from "./amounts";
 
-export const FREIGHTER_INSTALL_URL = "https://www.freighter.app/";
-
 /** True when the pasted value looks like a Stellar transaction hash. */
 export function isValidTxHash(value: string): boolean {
   return /^[0-9a-fA-F]{64}$/.test(value.trim());

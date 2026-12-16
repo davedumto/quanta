@@ -13,6 +13,13 @@ vi.mock("lottie-react", () => ({
   Lottie: () => <span data-testid="tick-animation" />,
 }));
 
+vi.mock("../lib/walletKit", () => ({
+  connectViaKit: async () => ({ address: "GB76LEPO74WQPEMIIWFFB3AAEOCYZRFQ6TRQZ565RBUS2B27QSHMJXYV" }),
+  signWithKit: async () => "AAAA",
+  disconnectKit: async () => {},
+  TESTNET_PASSPHRASE: "Test SDF Network ; September 2015",
+}));
+
 vi.mock("@stellar/stellar-sdk", async (importOriginal) => {
   const actual = (await importOriginal()) as unknown as typeof import("@stellar/stellar-sdk");
   return {
@@ -94,17 +101,18 @@ describe("/app/pot/[id]", () => {
     readPotStateMock.mockResolvedValue({ ...POT, accumulator: BigInt(150000000) });
     render(<PotPage />);
 
-    await waitFor(() => expect(screen.getByText(/monthly limit:/i)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/limit in the last 24 hours:/i)).toBeTruthy());
     // No pot record in this browser, so the app cannot know the token; it
     // shows plain token units instead of guessing, and never raw stroops.
-    expect(screen.getByText(/15 token units of 30 token units used this month/i)).toBeTruthy();
-    const meter = screen.getByRole("progressbar", { name: /monthly limit used/i });
+    expect(screen.getByText(/15 token units of 30 token units used in the last 24 hours/i)).toBeTruthy();
+    const meter = screen.getByRole("progressbar", { name: /limit used in the last 24 hours/i });
     expect(meter.getAttribute("aria-valuenow")).toBe("50");
     expect(screen.getByText(MISSING_KEYS)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /add money/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /pay school fees/i })).toBeNull();
     expect(document.body.textContent).not.toContain("stroops");
-    expect(screen.getByText("Testnet only. Not audited. No real funds held.")).toBeTruthy();
+    expect(screen.getAllByText("Testnet only. Not audited. No real funds held.").length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "Exit pot" }).getAttribute("href")).toBe("/app");
   });
 
   it("shows the real error when the testnet read fails", async () => {
@@ -113,7 +121,7 @@ describe("/app/pot/[id]", () => {
     await waitFor(() => {
       expect(screen.getByText(/RPC timeout: getLedgerEntries failed/i)).toBeTruthy();
     });
-    expect(screen.queryByText(/monthly limit:/i)).toBeNull();
+    expect(screen.queryByText(/limit in the last 24 hours:/i)).toBeNull();
     expect(screen.getByText(MISSING_KEYS)).toBeTruthy();
   });
 
@@ -142,20 +150,36 @@ describe("/app/pot/[id]", () => {
     expect(await screen.findByRole("heading", { name: "School fees" })).toBeTruthy();
     expect(screen.getByText(/XLM pot/i)).toBeTruthy();
     expect(await screen.findByText("20 XLM")).toBeTruthy();
-    expect(screen.getByText(/15 XLM of 30 XLM used this month/i)).toBeTruthy();
-    expect(screen.getByRole("progressbar", { name: /monthly limit used/i }).getAttribute("aria-valuenow")).toBe("50");
+    expect(screen.getByText(/15 XLM of 30 XLM used in the last 24 hours/i)).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: /limit used in the last 24 hours/i }).getAttribute("aria-valuenow")).toBe("50");
 
-    // Actions open confirming panels with an amount and a fee note.
-    fireEvent.click(screen.getByRole("button", { name: "Add money" }));
-    expect(screen.getByLabelText(/Amount \(XLM\)/i)).toBeTruthy();
-    expect((screen.getByLabelText(/Amount \(XLM\)/i) as HTMLInputElement).value).toBe("20");
+    // Panels start empty; Confirm stays disabled until a valid amount is typed.
+    fireEvent.click(screen.getByRole("button", { name: "Add money from this browser" }));
+    const amountInput = screen.getByLabelText(/Amount \(XLM\)/i) as HTMLInputElement;
+    expect(amountInput.value).toBe("");
+    expect((screen.getByRole("button", { name: "Confirm and send" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(amountInput, { target: { value: "abc" } });
+    expect(screen.getByText(/at most 7 decimal places/i)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Confirm and send" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(amountInput, { target: { value: "0" } });
+    expect((screen.getByRole("button", { name: "Confirm and send" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(amountInput, { target: { value: "20" } });
+    expect((screen.getByRole("button", { name: "Confirm and send" }) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByText(/network fee/i)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Confirm and send" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
+    // Pay panel: purpose starts empty; over the 10 XLM cap shows the approval warning.
     fireEvent.click(screen.getByRole("button", { name: "Pay school fees" }));
-    expect((screen.getByLabelText(/Amount \(XLM\)/i) as HTMLInputElement).value).toBe("15");
-    expect((screen.getByLabelText(/What is this payment for/i) as HTMLInputElement).value).toBe("School fees");
+    const payAmount = screen.getByLabelText(/Amount \(XLM\)/i) as HTMLInputElement;
+    const purposeInput = screen.getByLabelText(/What is this payment for/i) as HTMLInputElement;
+    expect(payAmount.value).toBe("");
+    expect(purposeInput.value).toBe("");
+    fireEvent.change(payAmount, { target: { value: "15" } });
+    expect(screen.getByText(/Over 10 XLM needs your guardian's approval before it is sent\./i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send for approval" })).toBeTruthy();
+    fireEvent.change(payAmount, { target: { value: "5" } });
+    expect(screen.queryByText(/needs your guardian's approval/i)).toBeNull();
+    expect(screen.getByRole("button", { name: "Confirm and send" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     // Members come from the shared index when available.
@@ -222,7 +246,7 @@ describe("/app/pot/[id]", () => {
     });
   }
 
-  function stubApiDetails(members: unknown[], pendingPayments: unknown[] = []) {
+  function stubApiDetails(members: unknown[], pendingPayments: unknown[] = [], payments: unknown[] = []) {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
@@ -232,11 +256,41 @@ describe("/app/pot/[id]", () => {
         return {
           ok: true,
           status: 200,
-          json: async () => ({ members, invites: [], payments: [], pendingPayments }),
+          json: async () => ({ members, invites: [], payments, pendingPayments }),
         } as unknown as Response;
       }),
     );
   }
+
+  it("owner also sees the wallet panel, and wallet-funded rows are labelled by wallet address", async () => {
+    savePot(makeStored(POT_ID, { name: "School fees" }));
+    readPotStateMock.mockResolvedValue(POT);
+    stubApiDetails(
+      [],
+      [],
+      [
+        {
+          tx_hash: "a".repeat(64),
+          kind: "fund",
+          amount_units: "50000000",
+          token: "XLM",
+          from_address: "GB76LEPO74WQPEMIIWFFB3AAEOCYZRFQ6TRQZ565RBUS2B27QSHMJXYV",
+          to_address: null,
+          purpose: null,
+          funded_by_name: "wallet GB76LE…MJXYV",
+          ledger: 6271000,
+          confirmed_at: "2026-12-15T12:00:00.000Z",
+        },
+      ],
+    );
+
+    render(<PotPage />);
+
+    expect(await screen.findByRole("button", { name: "Connect wallet" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /Fund from wallet/i })).toBeTruthy();
+    expect(await screen.findByText(/from wallet GB76LE…MJXYV/i)).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
 
   it("guardian viewer sees read views and pending approvals, but no fund or pay actions", async () => {
     saveViewerRecord("guardian");
@@ -279,11 +333,28 @@ describe("/app/pot/[id]", () => {
 
     render(<PotPage />);
 
-    expect(await screen.findByRole("button", { name: "Add money" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Add money from this browser" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Connect wallet" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Pay school fees" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     expect(screen.queryByText(MISSING_KEYS)).toBeNull();
     vi.unstubAllGlobals();
+  });
+
+  it("connects a wallet through the kit into the header chip and disconnects from its popover", async () => {
+    savePot(makeStored(POT_ID));
+    readPotStateMock.mockResolvedValue(POT);
+
+    render(<PotPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Connect wallet" }));
+    const chip = await screen.findByRole("button", { name: /GB76LE…MJXYV/ });
+    expect(chip).toBeTruthy();
+
+    fireEvent.click(chip);
+    expect(screen.getByRole("button", { name: /copy address/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Disconnect" }));
+    expect(await screen.findByRole("button", { name: "Connect wallet" })).toBeTruthy();
   });
 
   it("does not carry the previous pot's members onto the next pot when navigating", async () => {

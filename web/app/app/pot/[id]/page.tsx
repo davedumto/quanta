@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { MotionConfig, AnimatePresence, motion } from "motion/react";
 import { readKeySlots, readPotState, readTokenBalance, type KeySlot, type PotState } from "../../../../lib/readPot";
+import { explorerTx } from "../../../../lib/stellar";
 import {
   appendActivity,
   clearPot,
@@ -28,7 +29,8 @@ import Tick from "../../../../components/Tick";
 import { usePrefersReducedMotion } from "../../../../components/usePrefersReducedMotion";
 import { approveSigningMessage, freshNonceAndTimestamp, inviteSigningMessage, pendingSigningMessage } from "../../../../lib/inviteMessage";
 import { buildSpendPayload, bytesToHex, hexToBytes } from "../../../../lib/payload";
-import { FREIGHTER_INSTALL_URL, buildWalletFundTx, isValidTxHash, pollTxConfirmed } from "../../../../lib/wallet";
+import { buildWalletFundTx, isValidTxHash, pollTxConfirmed } from "../../../../lib/wallet";
+import { connectViaKit, disconnectKit, signWithKit } from "../../../../lib/walletKit";
 import { useVisiblePolling } from "../../../../lib/useVisiblePolling";
 import { addKeySlotAsOwner, setGuardianOnChain, signAuthEntryForSigner } from "../../../../lib/guardianKey";
 
@@ -478,8 +480,8 @@ function PotPageInner() {
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
   const [walletBusy, setWalletBusy] = useState(false);
   const [walletError, setWalletError] = useState<string | null>(null);
-  const [walletNoExtension, setWalletNoExtension] = useState(false);
-  const [walletNotice, setWalletNotice] = useState<string | null>(null);
+  const [walletMenuOpen, setWalletMenuOpen] = useState(false);
+  const [walletDoneHash, setWalletDoneHash] = useState<string | null>(null);
   const [walletAmount, setWalletAmount] = useState("");
   const [manualHash, setManualHash] = useState("");
 
@@ -656,27 +658,22 @@ function PotPageInner() {
   const connectWallet = async () => {
     setWalletBusy(true);
     setWalletError(null);
-    setWalletNoExtension(false);
-    setWalletNotice(null);
+    setWalletDoneHash(null);
     try {
-      const fw = await import("@stellar/freighter-api");
-      const connectedRaw: unknown = await fw.isConnected().catch(() => false);
-      const connected =
-        connectedRaw === true ||
-        (typeof connectedRaw === "object" &&
-          connectedRaw !== null &&
-          (connectedRaw as { isConnected?: unknown }).isConnected === true);
-      if (!connected) {
-        setWalletNoExtension(true);
-        throw new Error("No wallet extension found in this browser.");
-      }
-      const { address, error } = await fw.getAddress();
-      if (error || !address) throw new Error("Wallet connection was cancelled or failed.");
+      const withTimeout = async <T,>(promise: Promise<T>, ms: number): Promise<T> =>
+        Promise.race([
+          promise,
+          new Promise<T>((_, reject) =>
+            setTimeout(() => reject(new Error("Wallet connection timed out. Unlock your wallet and try again.")), ms),
+          ),
+        ]);
+      const { address } = await withTimeout(connectViaKit(), 120000);
+      if (!address) throw new Error("Wallet connection was cancelled or failed.");
       setWalletAddress(address);
       try {
         window.localStorage.setItem(`quanta-vault:wallet:${id}`, address);
       } catch {}
-      setWalletNotice(`Connected wallet ${address}.`);
+      setWalletMenuOpen(false);
     } catch (e) {
       setWalletError(e instanceof Error ? e.message : "Wallet connection failed.");
     } finally {
@@ -684,11 +681,20 @@ function PotPageInner() {
     }
   };
 
+  const disconnectWallet = async () => {
+    setWalletAddress(null);
+    setWalletMenuOpen(false);
+    setWalletDoneHash(null);
+    try {
+      window.localStorage.removeItem(`quanta-vault:wallet:${id}`);
+    } catch {}
+    await disconnectKit();
+  };
+
   const fundWithWallet = async () => {
     if (!walletAddress || !token) return;
     setWalletBusy(true);
     setWalletError(null);
-    setWalletNotice(null);
     try {
       let amount: bigint;
       try {
@@ -717,13 +723,9 @@ function PotPageInner() {
         throw new Error(`Simulation failed: ${String((sim as unknown as { error?: unknown }).error || "unknown error")}`);
       }
       const assembled = rpc.assembleTransaction(unsigned, sim).build();
-      const fw = await import("@stellar/freighter-api");
-      const signed = await fw.signTransaction(assembled.toXDR(), {
-        networkPassphrase: Networks.TESTNET,
-        address: walletAddress,
-      });
-      if (signed.error || !signed.signedTxXdr) throw new Error("Wallet signing was cancelled or failed.");
-      const signedTx = TransactionBuilder.fromXDR(signed.signedTxXdr, Networks.TESTNET);
+      const signedTxXdr = await signWithKit(assembled.toXDR(), walletAddress);
+      if (!signedTxXdr) throw new Error("Wallet signing was cancelled or failed.");
+      const signedTx = TransactionBuilder.fromXDR(signedTxXdr, Networks.TESTNET);
       const sent = await server.sendTransaction(signedTx);
       if (sent.status === "ERROR") {
         const record = sent as unknown as Record<string, unknown>;
@@ -735,11 +737,12 @@ function PotPageInner() {
       const report = await fetch("/api/payments", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ txHash: hash, potId: id, kind: "fund" }),
+        body: JSON.stringify({ txHash: hash, potId: id, kind: "fund", fundedByName: `wallet ${shortId(walletAddress)}` }),
       });
       const reportBody = (await report.json().catch(() => ({}))) as { error?: string };
       if (!report.ok) throw new Error(reportBody.error || "Payment could not be recorded.");
-      setWalletNotice(`Payment recorded. Transaction ${hash}`);
+      setWalletDoneHash(hash);
+      setWalletAmount("");
       void refreshApiDetails(id);
       void refreshBalance({ contractId: id, tokenSacId: fundSacId });
     } catch (e) {
@@ -752,19 +755,38 @@ function PotPageInner() {
   const recordManualHash = async () => {
     setWalletBusy(true);
     setWalletError(null);
-    setWalletNotice(null);
     try {
       const hash = manualHash.trim();
       if (!isValidTxHash(hash)) throw new Error("Paste a full 64-character transaction hash.");
+      // Label by the actual sender on the transaction when we can read it.
+      let funderLabel: string | null = walletAddress ? `wallet ${shortId(walletAddress)}` : null;
+      try {
+        const ops = await fetch(
+          `https://horizon-testnet.stellar.org/transactions/${hash.toLowerCase()}/operations`,
+        ).then((r) => r.json());
+        const record = (ops?._embedded?.records ?? [])[0] as { parameters?: { value: string }[] } | undefined;
+        const fromParam = record?.parameters?.[2]?.value;
+        if (fromParam) {
+          const { xdr, Address } = await import("@stellar/stellar-sdk");
+          const from = Address.fromScVal(xdr.ScVal.fromXDR(fromParam, "base64")).toString();
+          funderLabel = `wallet ${shortId(from)}`;
+        }
+      } catch {}
       const res = await fetch("/api/payments", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ txHash: hash.toLowerCase(), potId: id, kind: "fund" }),
+        body: JSON.stringify({
+          txHash: hash.toLowerCase(),
+          potId: id,
+          kind: "fund",
+          fundedByName: funderLabel,
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(data.error || "That transaction could not be verified for this pot.");
-      setWalletNotice(`Payment recorded. Transaction ${hash.toLowerCase()}`);
+      setWalletDoneHash(hash.toLowerCase());
       setManualHash("");
+      setWalletAmount("");
       void refreshApiDetails(id);
       void refreshBalance({ contractId: id, tokenSacId: fundSacId });
     } catch (e) {
@@ -887,15 +909,36 @@ function PotPageInner() {
           </div>
           <div className="demo-header-right">
             <span className="powered-badge">Powered by QuantaVault</span>
-            <div className="chip-row">
-              <div className="status-chip">
-                <span className="status-chip-label">Network</span>
-                <span className="status-chip-value">Stellar testnet</span>
-              </div>
-              <div className="status-chip">
-                <span className="status-chip-label">Wallet</span>
-                <span className="status-chip-value">Keys in this browser · testnet · throwaway</span>
-              </div>
+            <div style={{ position: "relative" }}>
+              {!walletAddress ? (
+                <button className="btn btn-primary" type="button" disabled={walletBusy} onClick={() => void connectWallet()}>
+                  {walletBusy ? "Connecting…" : "Connect wallet"}
+                </button>
+              ) : (
+                <button
+                  className="btn"
+                  type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={walletMenuOpen}
+                  onClick={() => setWalletMenuOpen((open) => !open)}
+                >
+                  <span className="mono">{shortId(walletAddress)}</span>
+                </button>
+              )}
+              {walletAddress && walletMenuOpen && (
+                <div className="app-panel" role="menu" style={{ position: "absolute", right: 0, top: "calc(100% + 8px)", zIndex: 20, minWidth: 220, marginTop: 0 }}>
+                  <p className="app-status-text mono" style={{ marginTop: 0 }}>{shortId(walletAddress)}</p>
+                  <div className="app-actions" style={{ marginTop: 0 }}>
+                    <CopyButton text={walletAddress} label="Copy address" />
+                    <button className="btn" type="button" role="menuitem" onClick={() => void disconnectWallet()}>
+                      Disconnect
+                    </button>
+                  </div>
+                </div>
+              )}
+              {walletError && (
+                <p className="muted" role="alert" style={{ marginTop: 6, maxWidth: 300 }}>{walletError}</p>
+              )}
             </div>
           </div>
         </div>
@@ -913,7 +956,10 @@ function PotPageInner() {
                 <a className="scene-link" href={`https://stellar.expert/explorer/testnet/contract/${id}`} target="_blank" rel="noopener noreferrer">
                   View on explorer
                 </a>
-              )}
+              )}{" "}
+              <Link className="btn" href="/app">
+                Exit pot
+              </Link>
             </p>
 
             {loading && <p className="muted" style={{ marginTop: 14 }}>Reading this pot…</p>}
@@ -961,7 +1007,7 @@ function PotPageInner() {
                 <div className="app-actions" style={{ marginTop: 0 }}>
                   {canFund && (
                     <button className="btn btn-primary" type="button" disabled={busy} onClick={() => openPanel("fund")}>
-                      Add money
+                      Add money from this browser
                     </button>
                   )}
                   {isOwnerViewer && (
@@ -977,14 +1023,14 @@ function PotPageInner() {
                   <motion.div
                     className="app-panel"
                     role="group"
-                    aria-label={panel === "fund" ? "Add money" : "Pay school fees"}
+                    aria-label={panel === "fund" ? "Add money from this browser" : "Pay school fees"}
                     initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
                     transition={{ duration: 0.25, ease: "easeOut" }}
                   >
                     <h3 style={{ margin: 0, fontFamily: "var(--font-display), Georgia, serif" }}>
-                      {panel === "fund" ? "Add money" : "Pay school fees"}
+                      {panel === "fund" ? "Add money from this browser" : "Pay school fees"}
                     </h3>
                     {panel === "pay" && (
                       <div className="app-field" style={{ marginTop: 6 }}>
@@ -1076,27 +1122,16 @@ function PotPageInner() {
           </section>
           )}
 
-          {viewerPublicKey && !isOwnerViewer && (
+          {viewerPublicKey && (
             <section className="app-card">
               <p className="app-kicker">Wallet</p>
-              <h2 style={{ margin: "8px 0 10px", fontFamily: "var(--font-display), Georgia, serif" }}>Fund with your wallet</h2>
+              <h2 style={{ margin: "8px 0 10px", fontFamily: "var(--font-display), Georgia, serif" }}>Fund from wallet</h2>
               {!walletAddress ? (
-                <>
-                  <p className="muted" style={{ marginTop: 0 }}>
-                    Connect a Stellar wallet on testnet to fund this pot. The app never holds your wallet keys.
-                  </p>
-                  <div className="app-actions">
-                    <button className="btn btn-primary" type="button" disabled={walletBusy} onClick={() => void connectWallet()}>
-                      {walletBusy ? "Connecting…" : "Connect wallet"}
-                    </button>
-                  </div>
-                </>
+                <p className="muted" style={{ marginTop: 0 }}>
+                  Connect your wallet above to fund from it.
+                </p>
               ) : (
                 <>
-                  <p className="app-status-text" style={{ marginTop: 0 }}>
-                    Wallet: <span className="mono">{shortId(walletAddress)}</span>{" "}
-                    <CopyButton text={walletAddress} label="Copy wallet address" />
-                  </p>
                   <div className="app-field">
                     <label htmlFor="wallet-amount">Amount ({token})</label>
                     <input
@@ -1110,35 +1145,21 @@ function PotPageInner() {
                   </div>
                   <div className="app-actions">
                     <button className="btn btn-primary" type="button" disabled={walletBusy} onClick={() => void fundWithWallet()}>
-                      {walletBusy ? "Funding…" : "Fund with wallet"}
-                    </button>
-                    <button
-                      className="btn"
-                      type="button"
-                      disabled={walletBusy}
-                      onClick={() => {
-                        setWalletAddress(null);
-                        try { window.localStorage.removeItem(`quanta-vault:wallet:${id}`); } catch {}
-                      }}
-                    >
-                      Disconnect
+                      {walletBusy ? "Funding…" : "Fund from wallet"}
                     </button>
                   </div>
                 </>
               )}
-              {walletNoExtension && (
-                <p className="app-status-text" role="alert" style={{ marginTop: 10 }}>
-                  No wallet extension found in this browser. Install{" "}
-                  <a className="scene-link" href={FREIGHTER_INSTALL_URL} target="_blank" rel="noopener noreferrer">
-                    Freighter
-                  </a>{" "}
-                  and reload this page, or paste a transaction hash below.
-                </p>
+              {walletDoneHash && (
+                <div className="app-status app-success" aria-live="polite" style={{ marginTop: 10 }}>
+                  <p className="app-status-text" style={{ margin: 0 }}>
+                    Added money — done.{" "}
+                    <a className="scene-link" href={explorerTx(walletDoneHash)} target="_blank" rel="noopener noreferrer">
+                      View transaction on explorer
+                    </a>
+                  </p>
+                </div>
               )}
-              {walletError && !walletNoExtension && (
-                <p className="app-status-text" role="alert" style={{ marginTop: 10 }}>{walletError}</p>
-              )}
-              {walletNotice && <p className="app-status-text" style={{ marginTop: 10 }}>{walletNotice}</p>}
               <div className="app-field" style={{ marginTop: 14 }}>
                 <label htmlFor="manual-tx-hash">Already paid? Paste the transaction hash</label>
                 <input
@@ -1310,24 +1331,6 @@ function PotPageInner() {
                   </div>
                 )}
                 {setGuardianResult && <p className="app-status-text" style={{ marginTop: 8 }}>{setGuardianResult}</p>}
-                <div style={{ marginTop: 12 }}>
-                  <div className="app-field" style={{ maxWidth: "none" }}>
-                    <label htmlFor="member-key-hex">Member key to add (from their invite page)</label>
-                    <textarea
-                      id="member-key-hex"
-                      rows={3}
-                      value={memberKeyHex}
-                      onChange={(e) => setMemberKeyHex(e.target.value)}
-                      style={{ fontFamily: "var(--font-mono), monospace", fontSize: 12 }}
-                    />
-                  </div>
-                  <div className="app-actions">
-                    <button className="btn" type="button" disabled={memberKeyBusy} onClick={() => void onAddMemberKey()}>
-                      {memberKeyBusy ? "Adding member key…" : "Add member key"}
-                    </button>
-                  </div>
-                  {memberKeyResult && <p className="app-status-text" style={{ marginTop: 8 }}>{memberKeyResult}</p>}
-                </div>
                 {guardianTxError && !chainGuardianIsJoined && <p className="app-status-text" role="alert" style={{ marginTop: 8 }}>{guardianTxError}</p>}
 
                 {joinedGuardian && (
@@ -1411,6 +1414,25 @@ function PotPageInner() {
                   <dd className="mono">Stellar testnet, ledger {state.ledger}{state.closeTime ? ` (close time ${state.closeTime})` : ""}</dd>
                 </div>
               </dl>
+
+                <div style={{ marginTop: 12 }}>
+                  <div className="app-field" style={{ maxWidth: "none" }}>
+                    <label htmlFor="member-key-hex">Member key to add (from their invite page)</label>
+                    <textarea
+                      id="member-key-hex"
+                      rows={3}
+                      value={memberKeyHex}
+                      onChange={(e) => setMemberKeyHex(e.target.value)}
+                      style={{ fontFamily: "var(--font-mono), monospace", fontSize: 12 }}
+                    />
+                  </div>
+                  <div className="app-actions">
+                    <button className="btn" type="button" disabled={memberKeyBusy} onClick={() => void onAddMemberKey()}>
+                      {memberKeyBusy ? "Adding member key…" : "Add member key"}
+                    </button>
+                  </div>
+                  {memberKeyResult && <p className="app-status-text" style={{ marginTop: 8 }}>{memberKeyResult}</p>}
+                </div>
 
               {hasKeys && (
                 <div style={{ marginTop: 14 }}>
