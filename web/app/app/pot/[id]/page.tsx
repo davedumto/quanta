@@ -660,7 +660,12 @@ function PotPageInner() {
     setWalletNotice(null);
     try {
       const fw = await import("@stellar/freighter-api");
-      const connected = await fw.isConnected().catch(() => false);
+      const connectedRaw: unknown = await fw.isConnected().catch(() => false);
+      const connected =
+        connectedRaw === true ||
+        (typeof connectedRaw === "object" &&
+          connectedRaw !== null &&
+          (connectedRaw as { isConnected?: unknown }).isConnected === true);
       if (!connected) {
         setWalletNoExtension(true);
         throw new Error("No wallet extension found in this browser.");
@@ -901,7 +906,7 @@ function PotPageInner() {
         <div className="container app-stack">
           <section className="app-card">
             <p className="app-kicker">{token ? `${token} pot` : "Family pot"}</p>
-            <h1 className="app-title">{pot?.name ?? "Family pot"}</h1>
+            <h1 className="app-title">{pot?.name ?? guardianRecord?.name ?? "Family pot"}</h1>
             <p className="app-lead">
               Pot ID: <ShortIdWithCopy id={id || "(missing)"} />{" "}
               {id && (
@@ -1325,7 +1330,7 @@ function PotPageInner() {
                 </div>
                 {guardianTxError && !chainGuardianIsJoined && <p className="app-status-text" role="alert" style={{ marginTop: 8 }}>{guardianTxError}</p>}
 
-                {joinedGuardian && chainGuardianIsJoined && (
+                {joinedGuardian && (
                   <div style={{ marginTop: 12 }}>
                     <p className="app-status-text" style={{ marginTop: 0 }}>
                       When {joinedGuardian.display_name} sends you their add-key transaction, paste it here:
