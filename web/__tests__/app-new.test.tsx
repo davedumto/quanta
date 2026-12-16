@@ -60,6 +60,8 @@ describe("/app/new", () => {
   });
 
   async function goToStep3() {
+    const nameInput = screen.getByLabelText("Pot name") as HTMLInputElement;
+    if (!nameInput.value) fireEvent.change(nameInput, { target: { value: "School fees" } });
     fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     await screen.findByText(/contract allows up to 10/i);
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -71,25 +73,41 @@ describe("/app/new", () => {
     expect(window.localStorage.length).toBe(0);
     expect(screen.getByText(/Step 1: Name and token/i)).toBeTruthy();
     expect(screen.getByText(/Step 2: Limits/i)).toBeTruthy();
-    expect(screen.getByText("Testnet only. Not audited. No real funds held.")).toBeTruthy();
+    expect(screen.getAllByText("Testnet only. Not audited. No real funds held.").length).toBeGreaterThan(0);
     // Nothing has been stored yet.
     expect(window.localStorage.length).toBe(0);
   });
 
   it("shows the limits in plain words on the Limits step, bounded by the contract limits", async () => {
     render(<NewPotPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    fireEvent.change(await screen.findByLabelText("Pot name"), { target: { value: "School fees" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText(/Up to 10 XLM per payment/i)).toBeTruthy();
     expect(screen.getByText(/contract allows up to 10 XLM/i)).toBeTruthy();
-    expect(screen.getByText(/Up to 30 XLM per month/i)).toBeTruthy();
+    expect(screen.getByText(/Up to 30 XLM per 24 hours/i)).toBeTruthy();
     expect(screen.getByLabelText(/Most for one payment/i)).toBeTruthy();
-    expect(screen.getByLabelText(/Most in one month/i)).toBeTruthy();
+    expect(screen.getByLabelText(/Most in 24 hours/i)).toBeTruthy();
     expect(document.body.textContent).not.toContain("stroops");
+  });
+
+  it("requires a pot name of 2 to 40 characters before continuing", async () => {
+    render(<NewPotPage />);
+    const nameInput = await screen.findByLabelText("Pot name");
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText(/between 2 and 40 characters/i)).toBeTruthy();
+    expect(screen.getByText(/Step 1: Name and token/i)).toBeTruthy();
+    fireEvent.change(nameInput, { target: { value: "A" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText(/between 2 and 40 characters/i)).toBeTruthy();
+    fireEvent.change(nameInput, { target: { value: "School fees" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText(/contract allows up to 10/i)).toBeTruthy();
   });
 
   it("refuses a limit above the contract maximum before creating anything", async () => {
     render(<NewPotPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    fireEvent.change(await screen.findByLabelText("Pot name"), { target: { value: "School fees" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await screen.findByText(/contract allows up to 10 XLM/i);
     fireEvent.change(screen.getByLabelText(/Most for one payment/i), { target: { value: "11" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -204,7 +222,7 @@ describe("/app/new", () => {
     expect(screen.getByText(/30 USDC/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Create pot" }));
 
-    await screen.findByText(/Your pot is ready/i);
+    await screen.findByText(/is ready/i);
     expect(createPotMock).toHaveBeenCalledWith(expect.objectContaining({ token: "USDC" }));
     expect(screen.getByText(/patched contract checks that the token_id matches the signed payload/i)).toBeTruthy();
     expect(screen.getByText(/pot record is local to one browser/i)).toBeTruthy();

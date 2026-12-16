@@ -120,6 +120,7 @@ export type PotActivity = {
   hash: string;
   explorer: string;
   at: string;
+  purpose?: string | null;
 };
 
 export const ACTIVITY_STORAGE_PREFIX = "quanta-vault:activity:v1:";

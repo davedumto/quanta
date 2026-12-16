@@ -52,7 +52,7 @@ describe("/app My pots", () => {
     const create = screen.getByRole("link", { name: "Create a pot" });
     expect(create.getAttribute("href")).toBe("/app/new");
     expect(screen.queryByTestId(`pot-${POT_A}`)).toBeNull();
-    expect(screen.getByText("Testnet only. Not audited. No real funds held.")).toBeTruthy();
+    expect(screen.getAllByText("Testnet only. Not audited. No real funds held.").length).toBeGreaterThan(0);
   });
 
   it("shows each pot as a card with name, token, readable balance, next step, short ID and link", async () => {

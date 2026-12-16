@@ -56,6 +56,7 @@ export default function NewPotPage() {
   const [perPayment, setPerPayment] = useState("");
   const [perMonth, setPerMonth] = useState("");
   const [limitError, setLimitError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CreatePotResult | null>(null);
   const [keysStored, setKeysStored] = useState(false);
@@ -223,7 +224,7 @@ export default function NewPotPage() {
       <div className="testnet-banner" role="status">
         <div className="container testnet-banner-inner">
           <span className="testnet-banner-label">TESTNET ONLY</span>
-          <span className="testnet-banner-text">Unaudited kit. No real money. Demo keys are throwaway.</span>
+          <span className="testnet-banner-text">Testnet only. Not audited. No real funds held.</span>
         </div>
       </div>
 
@@ -277,10 +278,16 @@ export default function NewPotPage() {
                     value={name}
                     placeholder="School fees"
                     disabled={busy}
-                    maxLength={60}
-                    onChange={(e) => setName(e.target.value)}
+                    maxLength={40}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setNameError(null);
+                    }}
                   />
                   <p className="app-field-hint">A short name so you can recognise this pot.</p>
+                  {nameError && (
+                    <p className="app-status-text" role="alert">{nameError}</p>
+                  )}
                 </div>
 
                 <div className="app-choice" role="radiogroup" aria-label="Pot token">
@@ -322,7 +329,20 @@ export default function NewPotPage() {
                 </div>
 
                 <div className="app-actions">
-                  <button className="btn btn-primary" type="button" disabled={busy} onClick={() => setWizardStep(2)}>
+                  <button
+                    className="btn btn-primary"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      const trimmed = name.trim();
+                      if (trimmed.length < 2 || trimmed.length > 40) {
+                        setNameError("Give this pot a name between 2 and 40 characters.");
+                        return;
+                      }
+                      setNameError(null);
+                      setWizardStep(2);
+                    }}
+                  >
                     Continue
                   </button>
                 </div>
@@ -361,7 +381,7 @@ export default function NewPotPage() {
                       </p>
                     </div>
                     <div className="app-field">
-                      <label htmlFor="monthly-limit">Most in one month ({token})</label>
+                      <label htmlFor="monthly-limit">Most in 24 hours ({token})</label>
                       <input
                         id="monthly-limit"
                         type="text"
@@ -371,8 +391,8 @@ export default function NewPotPage() {
                         onChange={(e) => setPerMonth(e.target.value)}
                       />
                       <p className="app-field-hint">
-                        {limits ? `Up to ${formatAmount(limits.perPeriod, token)} per month. ` : ""}
-                        The contract allows up to {formatAmount(caps.caps.perPeriod, token)} per month.
+                        {limits ? `Up to ${formatAmount(limits.perPeriod, token)} per 24 hours. ` : ""}
+                        The contract allows up to {formatAmount(caps.caps.perPeriod, token)} per 24 hours.
                       </p>
                     </div>
                   </>
@@ -406,7 +426,7 @@ export default function NewPotPage() {
                 <h2 style={{ margin: "4px 0 0", fontFamily: "var(--font-display), Georgia, serif" }}>Create</h2>
                 <p className="app-status-text" style={{ marginTop: 10 }}>
                   {name.trim() ? `“${name.trim().slice(0, 60)}”` : "Your pot"} holds {token}
-                  {limits ? `, up to ${formatAmount(limits.perTx, token)} per payment and ${formatAmount(limits.perPeriod, token)} per month` : ""}.
+                  {limits ? `, up to ${formatAmount(limits.perTx, token)} per payment and ${formatAmount(limits.perPeriod, token)} per 24 hours` : ""}.
                 </p>
                 <div className="app-actions">
                   <button className="btn" type="button" disabled={busy} onClick={() => setWizardStep(2)}>

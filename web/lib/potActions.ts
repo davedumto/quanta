@@ -365,7 +365,12 @@ export async function paySchoolFees(params: {
       xdr.ScVal.scvBytes(payload as unknown as Buffer),
       new Address(params.tokenSacId).toScVal(),
       new Address(recipient).toScVal(),
-      xdr.ScVal.scvVoid(),
+      // Always include the ops Ed25519 signature: under the per-payment
+      // cap in Grace mode the contract requires exactly this signature
+      // (the ML-DSA arguments are ignored there), while over-cap and
+      // strict paths ignore it. Sending scvVoid here made every
+      // under-cap payment fail simulation with InvalidAction.
+      xdr.ScVal.scvBytes(ownerSig as unknown as Buffer),
       nativeToScVal(mlSlotId, { type: "u32" }),
       xdr.ScVal.scvBytes(mlSig as unknown as Buffer),
       xdr.ScVal.scvBytes(ownerSig as unknown as Buffer),

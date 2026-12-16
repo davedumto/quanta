@@ -77,7 +77,7 @@ export default function MyPotsPage() {
       <div className="testnet-banner" role="status">
         <div className="container testnet-banner-inner">
           <span className="testnet-banner-label">TESTNET ONLY</span>
-          <span className="testnet-banner-text">Unaudited kit. No real money. Demo keys are throwaway.</span>
+          <span className="testnet-banner-text">Testnet only. Not audited. No real funds held.</span>
         </div>
       </div>
 
