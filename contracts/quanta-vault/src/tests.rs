@@ -253,6 +253,9 @@ fn undercap_strict_ml_dsa_ok() {
 fn overcap_needs_both_sigs() {
     let ctx = Ctx::new(100_000_000, 500_000_000);
     let (slot_id, sk) = ctx.add_ml_dsa_65_slot();
+    // Register as guardian slot so over-cap spend can proceed.
+    let new_guardian = Address::generate(&ctx.env);
+    ctx.client.set_guardian(&new_guardian, &slot_id);
     let recipient = Address::generate(&ctx.env);
     let now = ctx.now();
     let expiry = now + 300;
@@ -269,6 +272,7 @@ fn overcap_needs_both_sigs() {
 }
 
 // ── Case 5: overcap_missing_pq_rejected ───────────────────────────────────────
+// No ml_slot_id supplied → Unauthorized (checked before guardian-slot lookup).
 #[test]
 #[should_panic(expected = "Unauthorized")]
 fn overcap_missing_pq_rejected() {
@@ -286,11 +290,15 @@ fn overcap_missing_pq_rejected() {
 }
 
 // ── Case 6: overcap_missing_owner_rejected ────────────────────────────────────
+// Guardian slot set up; ml_slot_id supplied but owner_ed_sig omitted → Unauthorized.
 #[test]
 #[should_panic(expected = "Unauthorized")]
 fn overcap_missing_owner_rejected() {
     let ctx = Ctx::new(100_000_000, 500_000_000);
     let (slot_id, sk) = ctx.add_ml_dsa_65_slot();
+    // Register as guardian slot so the check gets past NoGuardianSlot/NotGuardianSlot.
+    let new_guardian = Address::generate(&ctx.env);
+    ctx.client.set_guardian(&new_guardian, &slot_id);
     let recipient = Address::generate(&ctx.env);
     let now = ctx.now();
     let expiry = now + 300;
@@ -327,6 +335,9 @@ fn caps_period_rollover() {
 fn overcap_breaking_period_cap_rejected() {
     let ctx = Ctx::new(100_000_000, 300_000_000);
     let (slot_id, sk) = ctx.add_ml_dsa_65_slot();
+    // Register this slot as the guardian slot so over-cap spends can proceed.
+    let new_guardian = Address::generate(&ctx.env);
+    ctx.client.set_guardian(&new_guardian, &slot_id);
     let recipient = Address::generate(&ctx.env);
 
     let now = ctx.now();
@@ -1235,6 +1246,104 @@ fn token_binding_xlm_payload_usdc_token_id_rejected() {
 
     // Caller passes sac2 (USDC stand-in) instead — must trap WrongToken.
     client.spend(&payload, &sac2_id, &recipient, &Some(sig), &None, &None, &None);
+}
+
+// ── Guardian-slot enforcement tests ──────────────────────────────────────────
+
+// Helper: add an ML-DSA-65 slot and register it as the guardian slot via set_guardian.
+// Returns (guardian_slot_id, signing_key).
+fn setup_guardian_slot(ctx: &Ctx<'_>) -> (u32, ml_dsa::ExpandedSigningKey<ml_dsa::MlDsa65>) {
+    use ml_dsa::signature::Keypair;
+    let seed: ml_dsa::Seed = [9u8; 32].into();
+    let esk = ml_dsa::ExpandedSigningKey::<ml_dsa::MlDsa65>::from_seed(&seed);
+    let vk_enc = esk.verifying_key().encode();
+    let pk_bytes = Bytes::from_slice(&ctx.env, vk_enc.as_slice());
+    let slot_id = ctx.client.add_key_slot(&Scheme::MlDsa65, &pk_bytes, &Purpose::Ops);
+    // set_guardian now takes (new_guardian, guardian_ml_slot_id).
+    // Keep same guardian; just register the slot.
+    let new_guardian = Address::generate(&ctx.env);
+    ctx.client.set_guardian(&new_guardian, &slot_id);
+    (slot_id, esk)
+}
+
+// Case 31: over-cap spend with a non-guardian slot is refused — NotGuardianSlot.
+// The guardian slot is slot 2 (registered via setup_guardian_slot).
+// Supplying slot 1 (the first ops PQ slot added by add_ml_dsa_65_slot) must be refused.
+#[test]
+#[should_panic(expected = "NotGuardianSlot")]
+fn overcap_slot1_not_guardian_refused() {
+    let ctx = Ctx::new(100_000_000, 500_000_000);
+    let (slot_id, ops_esk) = ctx.add_ml_dsa_65_slot(); // slot 1 — ops key, NOT guardian
+    let (guardian_slot_id, _gsk) = setup_guardian_slot(&ctx); // slot 2 — guardian slot
+    assert_ne!(slot_id, guardian_slot_id);
+
+    let recipient = Address::generate(&ctx.env);
+    let amount = 200_000_000i128;
+    let expiry = ctx.now() + 300;
+    let payload = ctx.payload_to(amount, &recipient, 1, expiry);
+    let ml_sig = ctx.ml65_sign(&ops_esk, &payload);
+    let ed_sig = ctx.ed_sign(&payload);
+
+    // Supply slot 1 (ops, not guardian) — must be refused
+    ctx.client.spend(
+        &payload, &ctx.sac, &recipient,
+        &None, &Some(slot_id), &Some(ml_sig), &Some(ed_sig),
+    );
+}
+
+// Case 32: over-cap spend with guardian slot signature succeeds.
+#[test]
+fn overcap_guardian_slot_succeeds() {
+    let ctx = Ctx::new(100_000_000, 500_000_000);
+    let (guardian_slot_id, guardian_esk) = setup_guardian_slot(&ctx);
+
+    let recipient = Address::generate(&ctx.env);
+    let amount = 200_000_000i128;
+    let nonce = 1u64;
+    let expiry = ctx.now() + 300;
+    let payload = ctx.payload_to(amount, &recipient, nonce, expiry);
+    let ml_sig = ctx.ml65_sign(&guardian_esk, &payload);
+    let ed_sig = ctx.ed_sign(&payload);
+
+    ctx.client.spend(
+        &payload, &ctx.sac, &recipient,
+        &None, &Some(guardian_slot_id), &Some(ml_sig), &Some(ed_sig),
+    );
+    let bal = soroban_sdk::token::TokenClient::new(&ctx.env, &ctx.sac).balance(&recipient);
+    assert_eq!(bal, amount);
+}
+
+// Case 33: over-cap spend before set_guardian is refused — NoGuardianSlot.
+#[test]
+#[should_panic(expected = "NoGuardianSlot")]
+fn overcap_before_set_guardian_refused() {
+    let ctx = Ctx::new(100_000_000, 500_000_000);
+    let (slot_id, sk) = ctx.add_ml_dsa_65_slot();
+
+    let recipient = Address::generate(&ctx.env);
+    let amount = 200_000_000i128;
+    let nonce = 1u64;
+    let expiry = ctx.now() + 300;
+    let payload = ctx.payload_to(amount, &recipient, nonce, expiry);
+    let ml_sig = ctx.ml65_sign(&sk, &payload);
+    let ed_sig = ctx.ed_sign(&payload);
+
+    // set_guardian never called — must refuse with NoGuardianSlot
+    ctx.client.spend(
+        &payload, &ctx.sac, &recipient,
+        &None, &Some(slot_id), &Some(ml_sig), &Some(ed_sig),
+    );
+}
+
+// Case 34: under-cap spend is unaffected by whether set_guardian has been called.
+#[test]
+fn undercap_unaffected_by_guardian_slot() {
+    let ctx = Ctx::new(100_000_000, 300_000_000);
+    // No set_guardian called — under-cap Grace spend must still work.
+    let recipient = Address::generate(&ctx.env);
+    ctx.spend_grace_ed(50_000_000, 1, &recipient);
+    let bal = soroban_sdk::token::TokenClient::new(&ctx.env, &ctx.sac).balance(&recipient);
+    assert_eq!(bal, 50_000_000);
 }
 
 // Case 30: token_binding_usdc_payload_xlm_token_id_rejected

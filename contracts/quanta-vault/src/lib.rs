@@ -19,9 +19,10 @@ const ACCUM_KEY:        Symbol = symbol_short!("ACCUM");
 const WIN_START_KEY:    Symbol = symbol_short!("WINSTART");
 const ROTATION_KEY:     Symbol = symbol_short!("ROTATION");
 const NONCES_KEY:       Symbol = symbol_short!("NONCES");
-const STRICT_FIRED_KEY: Symbol = symbol_short!("STRFIRED");
-const PASSPORT_KEY:     Symbol = symbol_short!("PASSPORT");
-const PASSPORT_TS_KEY:  Symbol = symbol_short!("PASSTS");
+const STRICT_FIRED_KEY:  Symbol = symbol_short!("STRFIRED");
+const PASSPORT_KEY:      Symbol = symbol_short!("PASSPORT");
+const PASSPORT_TS_KEY:   Symbol = symbol_short!("PASSTS");
+const GUARDIAN_SLOT_KEY: Symbol = symbol_short!("GRDSLOT");
 
 // ── Storage types ─────────────────────────────────────────────────────────────
 
@@ -271,12 +272,18 @@ impl QuantaVault {
 
     // ── set_guardian (owner + guardian) ──────────────────────────────────────
 
-    pub fn set_guardian(env: Env, new_guardian: Address) {
+    pub fn set_guardian(env: Env, new_guardian: Address, guardian_ml_slot_id: u32) {
         let mut cfg = load_config(&env);
         cfg.owner.require_auth();
         cfg.guardian.require_auth();
+        let keys = load_keys(&env);
+        let slot = keys.get(guardian_ml_slot_id).unwrap_or_else(|| panic!("BadSlot"));
+        if !slot.active { panic!("BadSlot"); }
+        if !is_pq_scheme(&slot.scheme) { panic!("BadSlot"); }
         cfg.guardian = new_guardian;
         save_config(&env, &cfg);
+        env.storage().instance().set(&GUARDIAN_SLOT_KEY, &guardian_ml_slot_id);
+        env.events().publish((symbol_short!("grd_set"), guardian_ml_slot_id), guardian_ml_slot_id);
     }
 
     // ── arm_deadline (owner) ──────────────────────────────────────────────────
@@ -451,10 +458,19 @@ impl QuantaVault {
         let keys = load_keys(&env);
 
         if over_cap {
-            // OverCap: owner Ed25519 + ML-DSA slot (§6.1)
+            // OverCap: owner Ed25519 + guardian ML-DSA slot (§6.1)
+            // The guardian slot id must have been recorded via set_guardian; slot 1 (owner
+            // placeholder) or any other slot is refused with NotGuardianSlot.
             let owner_sig = owner_ed_sig.unwrap_or_else(|| panic!("Unauthorized"));
             let slot_id   = ml_slot_id.unwrap_or_else(|| panic!("Unauthorized"));
             let sig_bytes = ml_sig.unwrap_or_else(|| panic!("Unauthorized"));
+
+            // Require that set_guardian has been called and that the caller supplies the
+            // exact slot id registered as the guardian's slot.
+            let guardian_slot_id: u32 = env.storage().instance()
+                .get(&GUARDIAN_SLOT_KEY)
+                .unwrap_or_else(|| panic!("NoGuardianSlot"));
+            if slot_id != guardian_slot_id { panic!("NotGuardianSlot"); }
 
             // Find active Ed25519 ops slot for owner signing
             let ed_slot = find_active_ed25519(&keys).unwrap_or_else(|| panic!("Unauthorized"));
