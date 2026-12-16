@@ -9,8 +9,10 @@
   },
   "mode": "strict",
   "nonce": 1,
-  "policy_hash": "948609fdf6917028448d00fa6b72cc008607b0a0a0507f4712074b61be6932dc",
+  "note": "This passport covers contract CBCQV5Z2DRQ4YGVNAAQGO7LAVZY5FOLVEOLJMXDYWHXQIDTXV2VV2KPV (WASM 9a8f6e6e..., guardian-required over-limit spends, 16 Dec 2026). Supersedes CAJBD4JESH4HZOPVBKAG5CE2HNG45HMEY7TDEARJRA3J7KUCEMSHT3K7 for over-limit spends.",
+  "policy_hash": "aaf891264768d08256f5c5880a6fdb2bbb3fa21c75779856f73dafd969b763e0",
   "posture": 80,
   "schema": "quanta-vault-passport/1",
-  "vault": "CC4HKELOZ6FZXJKFKBYCF5NF7XZ74DIAGG2KXTFKSHDY5STKHUIEY5GX"
+  "vault": "CBCQV5Z2DRQ4YGVNAAQGO7LAVZY5FOLVEOLJMXDYWHXQIDTXV2VV2KPV",
+  "wasm_hash": "9a8f6e6ed97de4f6f808f66f46f3b56ce81ee8d7b38d421896fa527f0e257a11"
 }

@@ -433,6 +433,27 @@ if (addSlotRes.status !== 0) {
 } else {
   PQ_SLOT_ID = addSlotRes.stdout?.trim() || "1";
   console.log(`ML-DSA-65 slot: ${PQ_SLOT_ID}`);
+
+  // Register this slot as the guardian's ML-DSA slot via set_guardian.
+  // Demo simplification: guardian=owner=admin, so both auths satisfied by ADMIN_SK.
+  // set_guardian(new_guardian, guardian_ml_slot_id): keeps same guardian address,
+  // stores PQ_SLOT_ID as the authoritative guardian slot for over-cap spends.
+  const setGuardianRes = stellar(
+    "contract", "invoke",
+    "--id", CONTRACT_ID,
+    "--source", ADMIN_SK,
+    "--network", NETWORK,
+    "--",
+    "set_guardian",
+    "--new_guardian", ADMIN_PK,
+    "--guardian_ml_slot_id", PQ_SLOT_ID,
+  );
+  if (setGuardianRes.status !== 0) {
+    console.error("set_guardian failed:", setGuardianRes.stderr?.slice(0, 300));
+  } else {
+    console.log(`Guardian slot registered: ${PQ_SLOT_ID}`);
+    row("3d", `set_guardian (registers ML-DSA-65 slot ${PQ_SLOT_ID} as guardian slot)`, "PASS", setGuardianRes.hash);
+  }
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

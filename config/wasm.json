@@ -1,9 +1,9 @@
 {
   "network": "testnet",
-  "wasm_hash": "b31c13e51e06fc46a77c81333134708a68f98604ddbba1fda6b547bf0e61301e",
-  "upload_tx": "8558fb48de998d40a78ef08a25f21c340e40eb31488e6c5366334631ba92363c",
-  "uploaded_at": "2026-12-15T00:00:00Z",
-  "wasm_size_bytes": 13236,
-  "previous_wasm_hash": "99467d0d0c6cb348c8cba4c0d53155692b868badd9912d4288bf31cf1fcaa9bb",
-  "note": "Token-binding fix (WrongToken check). Upload is skipped when wasm_hash is already on-chain (content-addressed). Re-upload with: stellar contract upload --source <key> --network testnet --wasm target/wasm32v1-none/release/quanta_vault.wasm"
+  "wasm_hash": "9a8f6e6ed97de4f6f808f66f46f3b56ce81ee8d7b38d421896fa527f0e257a11",
+  "upload_tx": "19a2f1415c6b845a54786ae7468cfd38c34513f1ae4b8375f0bdb0824f22f89f",
+  "uploaded_at": "2026-12-16T00:00:00Z",
+  "wasm_size_bytes": 13517,
+  "previous_wasm_hash": "b31c13e51e06fc46a77c81333134708a68f98604ddbba1fda6b547bf0e61301e",
+  "note": "Guardian-required over-limit spends. set_guardian records guardian ML-DSA slot; over-cap branch requires that exact slot. Upload is skipped when wasm_hash is already on-chain (content-addressed)."
 }
