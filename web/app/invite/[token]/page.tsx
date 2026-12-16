@@ -183,7 +183,7 @@ function InviteInner() {
       <div className="testnet-banner" role="status">
         <div className="container testnet-banner-inner">
           <span className="testnet-banner-label">TESTNET ONLY</span>
-          <span className="testnet-banner-text">Unaudited kit. No real money. Demo keys are throwaway.</span>
+          <span className="testnet-banner-text">Testnet only. Not audited. No real funds held.</span>
         </div>
       </div>
 
@@ -243,25 +243,34 @@ function InviteInner() {
                         <h2 style={{ margin: "0 0 8px", fontFamily: "var(--font-display), Georgia, serif" }}>
                           Add your key to the vault
                         </h2>
-                        {!isOfficial && (
-                          <>
-                            <p className="muted" style={{ marginTop: 0 }}>
-                              First, the owner makes you the guardian on the pot page. Then check again here.
-                            </p>
-                            <div className="app-actions">
-                              <button className="btn" type="button" disabled={checking} onClick={() => void checkOfficial()}>
-                                {checking ? "Checking…" : "Check guardian status"}
-                              </button>
-                            </div>
-                          </>
-                        )}
-                        {isOfficial && !preparedTx && (
-                          <div className="app-actions">
+                        <p className="muted" style={{ marginTop: 0 }}>
+                          Prepare the transaction that adds your key, send it to the owner to sign, then sign and
+                          submit it here. The owner makes you the guardian official afterwards.
+                        </p>
+                        <div className="app-actions">
+                          <button className="btn" type="button" disabled={checking} onClick={() => void checkOfficial()}>
+                            {checking ? "Checking…" : "Check guardian status"}
+                          </button>
+                          {!preparedTx && (
                             <button className="btn btn-primary" type="button" onClick={() => void prepareTx()}>
                               Prepare your key transaction
                             </button>
-                          </div>
+                          )}
+                        </div>
+                        {isOfficial && (
+                          <p className="muted" style={{ marginTop: 6 }}>You are the guardian on-chain for this pot.</p>
                         )}
+                        <div className="app-field" style={{ maxWidth: "none" }}>
+                          <label htmlFor="my-key-hex">Your public key (share this with the pot owner)</label>
+                          <textarea
+                            id="my-key-hex"
+                            readOnly
+                            rows={3}
+                            value={record.guardianMlDsaPublicKeyHex}
+                            style={{ fontFamily: "var(--font-mono), monospace", fontSize: 12 }}
+                          />
+                          <CopyButton text={record.guardianMlDsaPublicKeyHex} label="Copy your public key" />
+                        </div>
                         {preparedTx && (
                           <>
                             <p className="muted">

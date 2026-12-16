@@ -6,6 +6,7 @@ import {
   Operation,
   TransactionBuilder,
   authorizeEntry,
+  nativeToScVal,
   rpc,
   xdr,
 } from "@stellar/stellar-sdk";
@@ -188,7 +189,7 @@ export async function buildAddKeySlotTx(params: {
  * simulation — the same pattern pot creation uses — so the Soroban data
  * and signed entry survive encoding. No envelope signature is added here.
  */
-export async function signAuthEntryForSigner(txXdr: string, signer: Keypair): Promise<string> {
+export async function signAuthEntryForSigner(txXdr: string, signer: Keypair, coSigner?: Keypair): Promise<string> {
   const server = new rpc.Server(RPC_URL);
   const parsed = TransactionBuilder.fromXDR(txXdr, Networks.TESTNET) as unknown as Transaction;
   const ic = firstInvokeOp(parsed).func.invokeContract();
@@ -208,7 +209,10 @@ export async function signAuthEntryForSigner(txXdr: string, signer: Keypair): Pr
   if (!rpc.Api.isSimulationSuccess(sim)) throw new Error("add_key_slot simulation failed");
   const validUntil = await validUntilLedger(server);
   const entries = sim.result?.auth ?? [];
-  const signed = await signedAuthEntries(entries, signer, validUntil, sourcePublicKey);
+  let signed = await signedAuthEntries(entries, signer, validUntil, sourcePublicKey);
+  if (coSigner) {
+    signed = await signedAuthEntries(signed, coSigner, validUntil, sourcePublicKey);
+  }
   if (!signed.some((entry) => entryMatchesSigner(entry, signer, sourcePublicKey))) {
     const found = entries.map((entry) => authEntryAddress(entry) ?? "source-account").join(", ");
     throw new Error(`No auth entry for this signer (${signer.publicKey()}) was found in the transaction. Entries found for: ${found || "none"}`);
@@ -268,6 +272,7 @@ export async function setGuardianOnChain(params: {
   owner: Keypair;
   currentGuardian: Keypair;
   newGuardianAddress: string;
+  guardianMlSlotId: number;
 }): Promise<{ hash: string }> {
   const server = new rpc.Server(RPC_URL);
   const account = await waitForAccount(server, params.owner.publicKey());
@@ -276,7 +281,10 @@ export async function setGuardianOnChain(params: {
       Operation.invokeContractFunction({
         contract: params.contractId,
         function: "set_guardian",
-        args: [new Address(params.newGuardianAddress).toScVal()],
+        args: [
+          new Address(params.newGuardianAddress).toScVal(),
+          nativeToScVal(params.guardianMlSlotId, { type: "u32" }),
+        ],
       }),
     )
     .setTimeout(120)
@@ -308,5 +316,68 @@ export async function setGuardianOnChain(params: {
   const hash = String(sent.hash || "");
   if (!hash) throw new Error("set_guardian send failed: no transaction hash returned");
   await pollTransaction(hash);
+  return { hash };
+}
+
+/**
+ * Adds a member's ML-DSA public key as a new slot, signed by the owner and
+ * the current guardian (both secrets live in the owner browser in this
+ * demo). Used while the placeholder guardian is still the contract
+ * guardian, before set_guardian is called for the real guardian.
+ */
+export async function addKeySlotAsOwner(params: {
+  contractId: string;
+  owner: Keypair;
+  currentGuardian: Keypair;
+  mlDsaPublicKey: Uint8Array;
+}): Promise<{ hash: string }> {
+  const server = new rpc.Server(RPC_URL);
+  const account = await waitForAccount(server, params.owner.publicKey());
+  const tx = new TransactionBuilder(account, { fee: FEE, networkPassphrase: Networks.TESTNET })
+    .addOperation(
+      Operation.invokeContractFunction({
+        contract: params.contractId,
+        function: "add_key_slot",
+        args: [
+          xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("MlDsa65")]),
+          xdr.ScVal.scvBytes(params.mlDsaPublicKey as unknown as Buffer),
+          xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Ops")]),
+        ],
+      }),
+    )
+    .setTimeout(120)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) {
+    throw new Error(`add_key_slot simulation error: ${simErrorText(sim)}`);
+  }
+  if (!rpc.Api.isSimulationSuccess(sim)) throw new Error("add_key_slot simulation failed");
+  const validUntil = await validUntilLedger(server);
+  let auth = await signedAuthEntries(sim.result?.auth ?? [], params.owner, validUntil);
+  auth = await signedAuthEntries(auth, params.currentGuardian, validUntil);
+  const resourceTx = rpc.assembleTransaction(tx, sim).build();
+  const enrichedOp = firstInvokeOp(resourceTx);
+  const builder = rpc.assembleTransaction(tx, sim);
+  builder.clearOperations();
+  builder.addOperation(
+    Operation.invokeHostFunction({
+      func: enrichedOp.func,
+      auth,
+      ...(enrichedOp.source !== undefined && { source: String(enrichedOp.source) }),
+    }),
+  );
+  const assembled = builder.build();
+  assembled.sign(params.owner);
+  const sent = await server.sendTransaction(assembled);
+  if (sent.status === "ERROR") {
+    throw new Error(`add_key_slot send failed: ${sendErrorText(sent)}`);
+  }
+  const hash = String(sent.hash || "");
+  if (!hash) throw new Error("add_key_slot send failed: no transaction hash returned");
+  try {
+    await pollTransaction(hash);
+  } catch (e) {
+    throw new Error(`${errorText(e)} (tx ${hash})`);
+  }
   return { hash };
 }

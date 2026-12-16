@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { MotionConfig, AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
+import { MotionConfig, AnimatePresence, motion } from "motion/react";
 import { readKeySlots, readPotState, readTokenBalance, type KeySlot, type PotState } from "../../../../lib/readPot";
 import {
   appendActivity,
@@ -17,13 +17,11 @@ import {
   type StoredPot,
 } from "../../../../lib/potStore";
 import {
-  FUND_AMOUNT_UNITS,
-  SCHOOL_FEES_UNITS,
   fundPot,
   paySchoolFees,
   type ActionResult,
 } from "../../../../lib/potActions";
-import { formatAmount, formatUnits, parseUnits, type TokenSymbol } from "../../../../lib/amounts";
+import { formatAmount, parseUnits, type TokenSymbol } from "../../../../lib/amounts";
 import { CopyButton, ShortIdWithCopy, formatFriendlyDate, shortId } from "../../ui";
 import { pollBalanceValue } from "../../../../lib/balanceRetry";
 import Tick from "../../../../components/Tick";
@@ -31,7 +29,7 @@ import { usePrefersReducedMotion } from "../../../../components/usePrefersReduce
 import { approveSigningMessage, freshNonceAndTimestamp, inviteSigningMessage, pendingSigningMessage } from "../../../../lib/inviteMessage";
 import { buildSpendPayload, bytesToHex, hexToBytes } from "../../../../lib/payload";
 import { useVisiblePolling } from "../../../../lib/useVisiblePolling";
-import { setGuardianOnChain, signAuthEntryForSigner } from "../../../../lib/guardianKey";
+import { addKeySlotAsOwner, setGuardianOnChain, signAuthEntryForSigner } from "../../../../lib/guardianKey";
 
 type ApiMember = { public_key: string; role: string; display_name: string; joined_at: string };
 type ApiPayment = {
@@ -49,22 +47,20 @@ type ApiPending = {
 type ApiDetails = { members: ApiMember[]; invites: ApiInvite[]; payments: ApiPayment[]; pendingPayments: ApiPending[] };
 
 function AnimatedBalance({ units, token, reduced }: { units: bigint | null; token: TokenSymbol | null; reduced: boolean }) {
-  const motionValue = useMotionValue(0);
-  const text = useTransform(motionValue, (v) => formatAmount(BigInt(Math.round(v)), token));
-  useEffect(() => {
-    if (units === null) return;
-    const target = Number(units);
-    if (reduced) {
-      motionValue.set(target);
-      return;
-    }
-    const controls = animate(motionValue, target, { duration: 0.6, ease: "easeOut" });
-    return () => controls.stop();
-  }, [units, reduced, motionValue]);
+  // Show the reconciled value immediately: a counting tween displays
+  // intermediate figures that look like different balances.
   if (units === null) return <p className="app-pot-balance" style={{ fontSize: 40 }}>{token ? "…" : "Not available here"}</p>;
   return (
-    <motion.p className="app-pot-balance" style={{ fontSize: 40 }} aria-label={formatAmount(units, token)}>
-      {text}
+    <motion.p
+      key={units.toString()}
+      className="app-pot-balance"
+      style={{ fontSize: 40 }}
+      aria-label={formatAmount(units, token)}
+      initial={reduced ? false : { opacity: 0.4 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.3 }}
+    >
+      {formatAmount(units, token)}
     </motion.p>
   );
 }
@@ -139,11 +135,29 @@ function PotPageInner() {
   const [pendingBusyId, setPendingBusyId] = useState<string | null>(null);
   const [updatedText, setUpdatedText] = useState<string | null>(null);
   const prevBalanceRef = useRef<bigint | null>(null);
+  const balanceRequestRef = useRef(0);
   const prevPaymentsCountRef = useRef<number | null>(null);
   const lastChangeAtRef = useRef<number | null>(null);
 
   useEffect(() => {
-    setPot(loadPot(id));
+    const loaded = loadPot(id);
+    setPot(loaded);
+    if (loaded && loaded.contractId === id) {
+      // Pots created before registration existed join the index on first
+      // load, so their payments can be recorded like any other pot.
+      void fetch("/api/pots", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          potId: loaded.contractId,
+          name: loaded.name ?? "Family pot",
+          token: loaded.token,
+          tokenSacId: loaded.tokenSacId,
+          createdAt: loaded.createdAt,
+          ownerPublicKey: loaded.parentPublicKey,
+        }),
+      }).catch(() => {});
+    }
     setGuardianRecord(loadGuardianPot(id));
     setActivity(loadActivity(id));
     setApiDetails(null);
@@ -242,13 +256,19 @@ function PotPageInner() {
     };
   }, [id]);
 
+  const applyBalance = (requestId: number, value: bigint) => {
+    if (requestId !== balanceRequestRef.current) return; // a newer read already won
+    if (prevBalanceRef.current !== null && value !== prevBalanceRef.current) markUpdated();
+    prevBalanceRef.current = value;
+    setBalance(value);
+  };
+
   const refreshBalance = async (record: { contractId: string; tokenSacId: string } | null) => {
     if (!record) return;
+    const requestId = ++balanceRequestRef.current;
     try {
       const value = await readTokenBalance(record.contractId, record.tokenSacId);
-      if (prevBalanceRef.current !== null && value !== prevBalanceRef.current) markUpdated();
-      prevBalanceRef.current = value;
-      setBalance(value);
+      applyBalance(requestId, value);
     } catch {
       // Keep the last known balance; the action result still reports its own read.
     }
@@ -257,14 +277,15 @@ function PotPageInner() {
   // After a confirmed payment, re-read until the balance matches the value
   // expected from that transaction, so a stale figure is never final.
   const refreshBalanceWithRetry = async (record: { contractId: string; tokenSacId: string }, expected: bigint | null) => {
+    const requestId = ++balanceRequestRef.current;
     setBalanceUpdating(true);
     try {
       const value = await pollBalanceValue(
         () => readTokenBalance(record.contractId, record.tokenSacId),
         expected,
-        { attempts: 3, delayMs: 1500, onRead: (v) => setBalance(v) },
+        { attempts: 3, delayMs: 1500, onRead: (v) => applyBalance(requestId, v) },
       );
-      setBalance(value);
+      applyBalance(requestId, value);
     } catch {
       // Keep the last known balance.
     } finally {
@@ -322,7 +343,8 @@ function PotPageInner() {
   const openPanel = (kind: Exclude<PanelKind, null>) => {
     setPanel(kind);
     setPanelError(null);
-    setAmountText(formatUnits(kind === "fund" ? FUND_AMOUNT_UNITS : SCHOOL_FEES_UNITS));
+    setAmountText("");
+    if (kind === "pay") setPayPurpose("");
   };
 
   const parsePanelAmount = (): bigint | null => {
@@ -340,7 +362,22 @@ function PotPageInner() {
     }
   };
 
-  const recordActivity = (label: string, amount: bigint, result: ActionResult) => {
+  const liveAmount: bigint | null = (() => {
+    if (!amountText.trim()) return null;
+    try {
+      const v = parseUnits(amountText);
+      return v > BigInt(0) ? v : null;
+    } catch {
+      return null;
+    }
+  })();
+  const amountInlineError =
+    amountText.trim() && liveAmount === null
+      ? "Enter an amount above zero, with at most 7 decimal places."
+      : null;
+  const overLimit = panel === "pay" && liveAmount !== null && state !== null && liveAmount > state.perTxCap;
+
+  const recordActivity = (label: string, amount: bigint, result: ActionResult, purpose?: string | null) => {
     if (result.status !== "SUCCESS" || !result.hash || !result.explorer || !token) return;
     const next = appendActivity(id, {
       label,
@@ -349,6 +386,7 @@ function PotPageInner() {
       hash: result.hash,
       explorer: result.explorer,
       at: new Date().toISOString(),
+      purpose: purpose ?? null,
     });
     setActivity(next);
   };
@@ -405,11 +443,19 @@ function PotPageInner() {
     setGuardianTxError(null);
     try {
       const { Keypair } = await import("@stellar/stellar-sdk");
+      const slots = await readKeySlots(id);
+      const guardianSlot = slots.find(
+        (slot) => slot.scheme === "MlDsa65" && slot.active && slot.pubkeyHex !== pot.guardianMlDsaPublicKeyHex,
+      );
+      if (!guardianSlot) {
+        throw new Error("Add the guardian's key to the vault first, then make them official.");
+      }
       const result = await setGuardianOnChain({
         contractId: id,
         owner: Keypair.fromSecret(pot.parentSecret),
         currentGuardian: Keypair.fromSecret(pot.guardianEdSecret),
         newGuardianAddress,
+        guardianMlSlotId: guardianSlot.id,
       });
       setSetGuardianResult(`Guardian made official. Transaction ${result.hash}`);
       await refreshState();
@@ -417,6 +463,35 @@ function PotPageInner() {
       setGuardianTxError(e instanceof Error ? e.message : "Could not update the guardian.");
     } finally {
       setSetGuardianBusy(false);
+    }
+  };
+
+  const [memberKeyHex, setMemberKeyHex] = useState("");
+  const [memberKeyBusy, setMemberKeyBusy] = useState(false);
+  const [memberKeyResult, setMemberKeyResult] = useState<string | null>(null);
+
+  const onAddMemberKey = async () => {
+    if (!pot || pot.contractId !== id) return;
+    setMemberKeyBusy(true);
+    setMemberKeyResult(null);
+    setGuardianTxError(null);
+    try {
+      const { Keypair } = await import("@stellar/stellar-sdk");
+      const hex = memberKeyHex.trim().toLowerCase();
+      if (!/^[0-9a-f]+$/.test(hex) || hex.length !== 3904) {
+        throw new Error("Paste the member's full key (1952 bytes as hex) from their invite page.");
+      }
+      const result = await addKeySlotAsOwner({
+        contractId: id,
+        owner: Keypair.fromSecret(pot.parentSecret),
+        currentGuardian: Keypair.fromSecret(pot.guardianEdSecret),
+        mlDsaPublicKey: hexToBytes(hex),
+      });
+      setMemberKeyResult(`Member key added. Transaction ${result.hash}`);
+    } catch (e) {
+      setGuardianTxError(e instanceof Error ? e.message : "Could not add the member key.");
+    } finally {
+      setMemberKeyBusy(false);
     }
   };
 
@@ -428,7 +503,11 @@ function PotPageInner() {
       const { Keypair } = await import("@stellar/stellar-sdk");
       const xdr = guardianTxInput.trim();
       if (!xdr) throw new Error("Paste the guardian's transaction first.");
-      const signed = await signAuthEntryForSigner(xdr, Keypair.fromSecret(pot.parentSecret));
+      const signed = await signAuthEntryForSigner(
+        xdr,
+        Keypair.fromSecret(pot.parentSecret),
+        Keypair.fromSecret(pot.guardianEdSecret),
+      );
       setOwnerSignedTx(signed);
     } catch (e) {
       setGuardianTxError(e instanceof Error ? e.message : "Could not sign that transaction.");
@@ -552,7 +631,7 @@ function PotPageInner() {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ txHash: result.hash }),
         }).catch(() => {});
-        recordActivity("Paid school fees", amount, result);
+        recordActivity("Paid school fees", amount, result, pending.purpose);
         await refreshState();
         await refreshApiDetails(id);
       }
@@ -613,7 +692,7 @@ function PotPageInner() {
     setPayResult(result);
     if (result.status === "SUCCESS") {
       void reportPayment("spend", result, amount, payPurpose.trim() || null);
-      recordActivity("Paid school fees", amount, result);
+      recordActivity("Paid school fees", amount, result, payPurpose.trim() || null);
       if (result.accumulator !== undefined) {
         const accumulator = result.accumulator;
         setState((prev) => (prev ? { ...prev, accumulator } : prev));
@@ -662,7 +741,7 @@ function PotPageInner() {
       <div className="testnet-banner" role="status">
         <div className="container testnet-banner-inner">
           <span className="testnet-banner-label">TESTNET ONLY</span>
-          <span className="testnet-banner-text">Unaudited kit. No real money. Demo keys are throwaway.</span>
+          <span className="testnet-banner-text">Testnet only. Not audited. No real funds held.</span>
         </div>
       </div>
 
@@ -722,12 +801,12 @@ function PotPageInner() {
                 )}
 
                 <p className="app-status-text" style={{ marginTop: 16 }}>
-                  <strong>Monthly limit:</strong> {formatAmount(spent, token)} of {formatAmount(monthlyCap, token)} used this month
+                  <strong>Limit in the last 24 hours:</strong> {formatAmount(spent, token)} of {formatAmount(monthlyCap, token)} used in the last 24 hours
                 </p>
                 <div
                   className="app-meter"
                   role="progressbar"
-                  aria-label="Monthly limit used"
+                  aria-label="Limit used in the last 24 hours"
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={Math.round(meterPercent)}
@@ -804,6 +883,14 @@ function PotPageInner() {
                       />
                       <p className="app-field-hint">Network fee: a small amount, paid in XLM by your account, on top of this.</p>
                     </div>
+                    {amountInlineError && (
+                      <p className="app-status-text" role="alert">{amountInlineError}</p>
+                    )}
+                    {overLimit && (
+                      <p className="app-status-text" role="alert">
+                        Over {formatAmount(state!.perTxCap, token)} needs your guardian&apos;s approval before it is sent.
+                      </p>
+                    )}
                     {panelError && (
                       <p className="app-status-text" role="alert" style={{ color: "inherit" }}>{panelError}</p>
                     )}
@@ -811,10 +898,18 @@ function PotPageInner() {
                       <button
                         className="btn btn-primary"
                         type="button"
-                        disabled={busy}
+                        disabled={busy || liveAmount === null}
                         onClick={() => void (panel === "fund" ? onFund() : onPaySchoolFees())}
                       >
-                        {panel === "fund" ? (fundBusy ? "Adding money…" : "Confirm and send") : payBusy ? "Paying…" : "Confirm and send"}
+                        {panel === "fund"
+                          ? fundBusy
+                            ? "Adding money…"
+                            : "Confirm and send"
+                          : payBusy
+                            ? "Paying…"
+                            : overLimit
+                              ? "Send for approval"
+                              : "Confirm and send"}
                       </button>
                       <button className="btn" type="button" disabled={busy} onClick={() => setPanel(null)}>
                         Cancel
@@ -914,6 +1009,7 @@ function PotPageInner() {
                   <li key={entry.id}>
                     <strong>{entry.label}</strong>
                     {entry.amountUnits !== null && <span>{formatAmount(BigInt(entry.amountUnits), entry.token)}</span>}
+                    {entry.purpose && <span className="muted">for {entry.purpose}</span>}
                     <span className="muted">{formatFriendlyDate(entry.at)}</span>
                     <a className="scene-link" href={entry.explorer} target="_blank" rel="noopener noreferrer">
                       View transaction
@@ -997,6 +1093,24 @@ function PotPageInner() {
                   </div>
                 )}
                 {setGuardianResult && <p className="app-status-text" style={{ marginTop: 8 }}>{setGuardianResult}</p>}
+                <div style={{ marginTop: 12 }}>
+                  <div className="app-field" style={{ maxWidth: "none" }}>
+                    <label htmlFor="member-key-hex">Member key to add (from their invite page)</label>
+                    <textarea
+                      id="member-key-hex"
+                      rows={3}
+                      value={memberKeyHex}
+                      onChange={(e) => setMemberKeyHex(e.target.value)}
+                      style={{ fontFamily: "var(--font-mono), monospace", fontSize: 12 }}
+                    />
+                  </div>
+                  <div className="app-actions">
+                    <button className="btn" type="button" disabled={memberKeyBusy} onClick={() => void onAddMemberKey()}>
+                      {memberKeyBusy ? "Adding member key…" : "Add member key"}
+                    </button>
+                  </div>
+                  {memberKeyResult && <p className="app-status-text" style={{ marginTop: 8 }}>{memberKeyResult}</p>}
+                </div>
                 {guardianTxError && !chainGuardianIsJoined && <p className="app-status-text" role="alert" style={{ marginTop: 8 }}>{guardianTxError}</p>}
 
                 {joinedGuardian && chainGuardianIsJoined && (
@@ -1056,11 +1170,11 @@ function PotPageInner() {
                   <dd className="mono">{formatAmount(state.perTxCap, token)} ({state.perTxCap.toString()} base units)</dd>
                 </div>
                 <div className="app-meta-row">
-                  <dt>Monthly limit</dt>
+                  <dt>Limit per 24 hours</dt>
                   <dd className="mono">{formatAmount(state.perPeriodCap, token)} ({state.perPeriodCap.toString()} base units)</dd>
                 </div>
                 <div className="app-meta-row">
-                  <dt>Used this month</dt>
+                  <dt>Used in the last 24 hours</dt>
                   <dd className="mono">{formatAmount(state.accumulator, token)} ({state.accumulator.toString()} base units)</dd>
                 </div>
                 <div className="app-meta-row">
