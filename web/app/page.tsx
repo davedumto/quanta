@@ -185,9 +185,6 @@ export default function Home() {
                   <a className="btn btn-primary" href={footerLinks[0].href} target="_blank" rel="noopener noreferrer">
                     View repository
                   </a>
-                  <a className="btn btn-outline" href={footerLinks[1].href} target="_blank" rel="noopener noreferrer">
-                    Read technical doc
-                  </a>
                 </div>
               </div>
               <div className="evidence-panel" data-reveal>
@@ -228,9 +225,6 @@ export default function Home() {
               <a className="btn btn-primary" href={footerLinks[0].href} target="_blank" rel="noopener noreferrer">
                 Explore the code
               </a>
-              <a className="btn btn-outline closing-secondary" href={footerLinks[2].href} target="_blank" rel="noopener noreferrer">
-                Read threat model
-              </a>
             </div>
             <p className="closing-note">Powered by QuantaVault. Running on the Quanta protocol.</p>
           </div>
@@ -245,11 +239,17 @@ export default function Home() {
           </div>
           <div className="footer-meta">
             <div className="footer-links">
-              {footerLinks.map((link) => (
-                <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer" className="footer-link">
-                  {link.label}
-                </a>
-              ))}
+              {footerLinks.map((link) =>
+                link.href ? (
+                  <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer" className="footer-link">
+                    {link.label}
+                  </a>
+                ) : (
+                  <span key={link.label} className="footer-link">
+                    {link.label}
+                  </span>
+                ),
+              )}
             </div>
           </div>
         </div>

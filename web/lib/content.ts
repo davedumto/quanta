@@ -98,7 +98,5 @@ export const evidencePoints = [
 ] as const;
 
 export const footerLinks = [
-  { label: "README", href: "https://github.com/dumtoochukwu/quanta" },
-  { label: "Technical doc", href: "https://github.com/dumtoochukwu/quanta/blob/main/technical-doc.md" },
-  { label: "Threat model", href: "https://github.com/dumtoochukwu/quanta/blob/main/threat-model.md" },
+  { label: "README", href: "https://github.com/davedumto/quanta" },
 ] as const;
