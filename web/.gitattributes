@@ -1,0 +1,2 @@
+# The browser hashes this exact committed JSON; never convert its line endings.
+/public/passport-reference.json -text
