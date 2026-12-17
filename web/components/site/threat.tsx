@@ -1,0 +1,106 @@
+"use client";
+
+import { motion, useReducedMotion } from "motion/react";
+import { Icon } from "@/components/icon";
+import type { IconName } from "@/components/icon";
+import { Reveal, SectionHead, SpotPanel } from "@/components/site/primitives";
+
+const threats: { icon: IconName; title: string; body: string }[] = [
+  {
+    icon: "eye",
+    title: "Public keys never leave",
+    body: "A Stellar G-address is an Ed25519 public key. Once it holds funds, it stays on the ledger and in every archive, readable by anyone, indefinitely.",
+  },
+  {
+    icon: "bolt",
+    title: "Shor’s algorithm forges",
+    body: "A large enough quantum computer solves the elliptic-curve discrete log. Then an attacker can sign as any Ed25519 key it has seen.",
+  },
+  {
+    icon: "clock",
+    title: "Treasuries can’t move overnight",
+    body: "DAOs, anchors and funds hold keys for years. Migration needs a deadline enforced on-chain, not a reminder in a runbook.",
+  },
+];
+
+const sizes = [
+  { scheme: "Ed25519", pk: 32, sig: 64, tone: "cl", note: "classical" },
+  { scheme: "ML-DSA-44", pk: 1312, sig: 2420, tone: "pq", note: "NIST level 2" },
+  { scheme: "ML-DSA-65", pk: 1952, sig: 3309, tone: "pq", note: "NIST level 3" },
+  { scheme: "ML-DSA-87", pk: 2592, sig: 4627, tone: "pq", note: "NIST level 5" },
+] as const;
+const MAX = 4627;
+
+export function Threat() {
+  const reduce = useReducedMotion();
+  return (
+    <section id="threat" className="relative mx-auto max-w-[1240px] px-5 py-28 sm:px-8 sm:py-36" aria-labelledby="threat-title">
+      <SectionHead id="threat-title" index="01" kicker="The threat" title={<>Every signature on Stellar has a <span className="text-cl">shelf life</span>.</>}>
+        Treasury keys tend to outlast the security assumptions behind them. Quantum-safe signatures are already standardised as FIPS 204, and Protocol 30 brings ML-DSA verification to Soroban through CAP-0087. What’s missing is a safe way for a treasury to switch.
+      </SectionHead>
+
+      <div className="mt-16 grid gap-4 md:grid-cols-3">
+        {threats.map((t, i) => (
+          <Reveal key={t.title} delay={i * 0.08}>
+            <SpotPanel className="h-full p-7">
+              <span className="grid size-11 place-items-center rounded-xl border border-line-2 bg-ink-3 text-cl">
+                <Icon name={t.icon} className="size-5" />
+              </span>
+              <h3 className="mt-10 text-xl font-semibold tracking-tight">{t.title}</h3>
+              <p className="mt-3 leading-relaxed text-muted">{t.body}</p>
+            </SpotPanel>
+          </Reveal>
+        ))}
+      </div>
+
+      <Reveal className="mt-4">
+        <SpotPanel className="grid gap-10 p-7 sm:p-10 lg:grid-cols-12">
+          <div className="lg:col-span-4">
+            <p className="label">The on-chain cost of quantum safety</p>
+            <h3 className="mt-4 text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Up to 72× larger signatures, still within one Soroban call.</h3>
+            <p className="mt-4 leading-relaxed text-muted">
+              The vault checks each key’s exact byte length when the slot is added, and verifies signatures with the host’s native ML-DSA functions, not WASM-side crypto.
+            </p>
+            <div className="mt-6 flex gap-5 text-sm text-muted">
+              <span className="flex items-center gap-2"><i className="h-2 w-5 rounded-sm bg-fg/30" aria-hidden="true" />Public key</span>
+              <span className="flex items-center gap-2"><i className="h-2 w-5 rounded-sm bg-pq" aria-hidden="true" />Signature</span>
+            </div>
+          </div>
+          <div className="lg:col-span-8">
+            <table className="w-full border-separate border-spacing-y-4 text-left">
+              <caption className="sr-only">Public key and signature sizes in bytes</caption>
+              <thead className="sr-only"><tr><th>Scheme</th><th>Sizes</th></tr></thead>
+              <tbody>
+                {sizes.map((s, i) => (
+                  <tr key={s.scheme}>
+                    <th scope="row" className="w-32 pr-4 align-top font-normal sm:w-40">
+                      <span className={`mono block text-sm ${s.tone === "pq" ? "text-fg" : "text-cl"}`}>{s.scheme}</span>
+                      <span className="text-xs text-faint">{s.note}</span>
+                    </th>
+                    <td className="space-y-1.5">
+                      {([["pk", s.pk, "Public key"], ["sig", s.sig, "Signature"]] as const).map(([k, v, name]) => (
+                        <div key={k} className="flex items-center gap-3">
+                          <div className="relative h-2.5 flex-1 overflow-hidden rounded-sm bg-white/[.03]">
+                            <motion.div
+                              className={`absolute inset-y-0 left-0 rounded-sm ${k === "sig" ? (s.tone === "pq" ? "bg-pq" : "bg-cl") : "bg-fg/30"}`}
+                              initial={reduce ? false : { width: 0 }}
+                              whileInView={{ width: `${Math.max(0.6, (v / MAX) * 100)}%` }}
+                              viewport={{ once: true }}
+                              transition={{ duration: 1.2, delay: 0.1 + i * 0.08, ease: [0.16, 1, 0.3, 1] }}
+                              style={reduce ? { width: `${Math.max(0.6, (v / MAX) * 100)}%` } : undefined}
+                            />
+                          </div>
+                          <span className="pixel w-16 text-right text-xs text-muted tnum"><span className="sr-only">{name}: </span>{v.toLocaleString("en")} B</span>
+                        </div>
+                      ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </SpotPanel>
+      </Reveal>
+    </section>
+  );
+}
