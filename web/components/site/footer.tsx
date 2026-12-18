@@ -10,7 +10,7 @@ export function Footer() {
           <div className="md:col-span-6">
             <h2 className="h2 text-[clamp(2rem,4vw,3.25rem)]">Move the treasury<br /><span className="grad-pq">before it has to move.</span></h2>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href="#console" className="btn btn-primary">Open the console <Icon name="arrow" /></a>
+              <a href="#console" className="btn btn-glow">Open the console <Icon name="arrow" /></a>
               <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="btn btn-ghost"><Icon name="github" /> Read the contract<span className="sr-only"> (opens in a new tab)</span></a>
             </div>
           </div>

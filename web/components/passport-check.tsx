@@ -63,7 +63,7 @@ export function PassportCheck() {
       <p id="passport-privacy" className="mt-2 text-sm leading-relaxed text-muted">Your browser hashes the bytes locally with SHA-256. Nothing is uploaded, and Stellar isn’t queried.</p>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        <button type="button" className="btn btn-primary w-full" onClick={() => void compare("the bundled sample", getBundledPassportBytes)}>
+        <button type="button" className="btn btn-glow w-full" onClick={() => void compare("the bundled sample", getBundledPassportBytes)}>
           <Icon name="shield" /> Check bundled sample
         </button>
         <label onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}

@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode, PointerEvent, ElementType } from "react";
 import { Icon } from "@/components/icon";
 
@@ -29,18 +29,10 @@ export function SectionHead({ index, kicker, title, children, id }: {
   index: string; kicker: string; title: ReactNode; children?: ReactNode; id: string;
 }) {
   return (
-    <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
-      <Reveal className="lg:col-span-4">
-        <div className="flex items-center gap-3">
-          <span className="pixel text-pq text-sm">{index}</span>
-          <span className="h-px w-10 bg-line-2" aria-hidden="true" />
-          <span className="label">{kicker}</span>
-        </div>
-      </Reveal>
-      <div className="lg:col-span-8">
-        <Reveal delay={0.05}><h2 id={id} className="h2 text-[clamp(2.1rem,4.6vw,4rem)]">{title}</h2></Reveal>
-        {children && <Reveal delay={0.12}><div className="lede mt-6 max-w-2xl text-[1.0625rem]">{children}</div></Reveal>}
-      </div>
+    <div className="mx-auto max-w-3xl text-center">
+      <Reveal><Kicker index={index}>{kicker}</Kicker></Reveal>
+      <Reveal delay={0.05}><h2 id={id} className="h2 mt-6 text-[clamp(2.2rem,5vw,4.2rem)]">{title}</h2></Reveal>
+      {children && <Reveal delay={0.12}><div className="lede mx-auto mt-6 max-w-2xl text-[1.0625rem]">{children}</div></Reveal>}
     </div>
   );
 }
@@ -82,4 +74,72 @@ export function ExtLink({ href, children, className = "" }: { href: string; chil
       <span className="sr-only"> (opens in a new tab)</span>
     </a>
   );
+}
+
+const GLYPHS = "▓▒░<>/\\|{}[]#$%&*+=01ABCDEFΣΛΞΨΩ";
+
+/** Text that decrypts itself into place when it scrolls into view. */
+export function Scramble({ text, className = "", speed = 28 }: { text: string; className?: string; speed?: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [out, setOut] = useState(text);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      let frame = 0;
+      const total = text.length + 8;
+      timer = setInterval(() => {
+        frame += 1;
+        setOut(text.split("").map((ch, i) => {
+          if (ch === " " || i < frame - 8) return ch;
+          return GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+        }).join(""));
+        if (frame >= total && timer) { clearInterval(timer); setOut(text); }
+      }, speed);
+    }, { threshold: 0.6 });
+    io.observe(el);
+    return () => { io.disconnect(); if (timer) clearInterval(timer); };
+  }, [text, speed]);
+  return <span ref={ref} className={className}><span className="sr-only">{text}</span><span aria-hidden="true">{out}</span></span>;
+}
+
+/** Monad-style bracketed mono kicker: { 01 · THE THREAT } */
+export function Kicker({ children, index, className = "" }: { children: string; index?: string; className?: string }) {
+  return (
+    <p className={`mono inline-flex items-center gap-2 text-[11px] uppercase tracking-[.2em] text-pq ${className}`}>
+      <span className="text-pq/60">{"{"}</span>
+      {index && <><span className="text-fg/70">{index}</span><span className="text-pq/50">·</span></>}
+      <Scramble text={children} />
+      <span className="text-pq/60">{"}"}</span>
+    </p>
+  );
+}
+
+/** Number that counts up once when visible. */
+export function CountUp({ value, className = "" }: { value: number; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setN(value); return; }
+    let raf = 0;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      const t0 = performance.now();
+      const tick = (now: number) => {
+        const p = Math.min(1, (now - t0) / 1400);
+        setN(Math.round(value * (1 - Math.pow(1 - p, 4))));
+        if (p < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    }, { threshold: 0.1 });
+    io.observe(el);
+    return () => { io.disconnect(); cancelAnimationFrame(raf); };
+  }, [value]);
+  return <span ref={ref} className={`tnum ${className}`}><span className="sr-only">{value.toLocaleString("en")}</span><span aria-hidden="true">{n.toLocaleString("en")}</span></span>;
 }

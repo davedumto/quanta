@@ -94,7 +94,7 @@ export function Console() {
       </SectionHead>
 
       <Reveal className="mt-14">
-        <div className="panel ticks grid grid-cols-1 overflow-hidden lg:grid-cols-[1.05fr_1fr]">
+        <div className="panel beam grid grid-cols-1 overflow-hidden shadow-[0_0_120px_-30px_rgba(127,230,255,.35)] lg:grid-cols-[1.05fr_1fr]">
           {/* ── Compose ── */}
           <form onSubmit={execute} className="min-w-0 border-line p-6 sm:p-8 lg:border-r" aria-label="Compose a simulated spend">
             <div className="flex flex-wrap items-center gap-2">
@@ -177,7 +177,7 @@ export function Console() {
 
             <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
               <p className="text-sm text-muted">Policy requires <span className="text-fg">{required}</span></p>
-              <button type="submit" className="btn btn-primary">
+              <button type="submit" className="btn btn-glow">
                 <Icon name="bolt" /> {run ? "Run again" : "Simulate spend()"}
               </button>
             </div>

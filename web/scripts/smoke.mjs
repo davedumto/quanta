@@ -24,7 +24,7 @@ const html = await page.text();
 assert.match(html, /QuantaVault \| Post-quantum custody for Stellar treasuries/);
 const headline = html.match(/<h1(?:\s[^>]*)?>(.*?)<\/h1>/s);
 assert.ok(headline, "Expected a single top-level heading");
-assert.equal(headline[1].replace(/<!--.*?-->/gs, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(), "Treasuriesoutlive their keys.");
+assert.equal(headline[1].replace(/<!--.*?-->/gs, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(), "Treasuries outlivetheir keys.");
 for (const id of ["threat", "policy", "console", "lifecycle", "proof", "passport"]) assert.match(html, new RegExp(`id="${id}"`));
 assert.match(html, /Simulate spend\(\)/);
 assert.match(html, /No wallet, keys, signing or broadcast/);
