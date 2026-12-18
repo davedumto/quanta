@@ -4,7 +4,6 @@ import { motion, useReducedMotion, useScroll, useTransform } from "motion/react"
 import { useRef } from "react";
 import { Icon } from "@/components/icon";
 import { CountUp, Kicker } from "@/components/site/primitives";
-import { Wave } from "@/components/site/wave";
 import { evidenceStats, WASM_BYTES } from "@/lib/evidence";
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -37,31 +36,11 @@ export function Hero() {
 
   return (
     <section ref={ref} id="top" className="relative isolate overflow-hidden" aria-labelledby="hero-title">
-      <div className="relative min-h-[100svh]">
-        {/* Background layers */}
-        <div className="dots absolute inset-0 -z-20 [mask-image:radial-gradient(ellipse_70%_60%_at_50%_35%,#000_20%,transparent_75%)]" aria-hidden="true" />
-        <motion.div style={{ opacity: fade, y: sink }} className="absolute inset-0 -z-10" aria-hidden="true">
-          <div className="horizon absolute inset-x-0 bottom-[8%] h-[60%] [mask-image:linear-gradient(to_bottom,#000_60%,transparent)]" />
-          <Wave className="absolute inset-x-0 bottom-0 h-[58%] w-full" />
-          <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-ink" />
-          {/* Deadline beam and HUD */}
-          <motion.div initial={reduce ? false : { scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 1.6, delay: 0.9, ease }}
-            className="beam-v absolute bottom-[27%] left-1/2 max-sm:hidden h-[9%] w-px origin-bottom -translate-x-1/2" />
-          <motion.div {...enter(1.5)} className="absolute bottom-[35%] left-1/2 -translate-x-1/2 max-sm:hidden">
-            <span className="mono flex items-center gap-2 whitespace-nowrap rounded-full border border-white/20 bg-ink/70 px-3 py-1 text-[10px] tracking-[.2em] text-fg backdrop-blur-md">
-              <i className="size-1.5 rounded-full bg-white shadow-[0_0_10px_#fff]" /> ARMED DEADLINE
-            </span>
-          </motion.div>
-          <motion.p {...enter(1.7)} className="mono absolute bottom-[34%] left-[8%] hidden text-[11px] tracking-[.2em] text-cl sm:block">
-            ← GRACE · ED25519
-          </motion.p>
-          <motion.p {...enter(1.7)} className="mono absolute bottom-[34%] right-[8%] hidden text-[11px] tracking-[.2em] text-pq sm:block">
-            STRICT · ML-DSA →
-          </motion.p>
-        </motion.div>
-
+      <div className="relative flex min-h-[100svh] flex-col justify-center pb-24">
+        {/* Dark halo so the copy keeps its contrast where it crosses a bright streak. */}
+        <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_55%_42%_at_50%_50%,rgb(5_7_10/.72),transparent_75%)] max-sm:bg-[radial-gradient(ellipse_95%_45%_at_50%_45%,rgb(5_7_10/.75),transparent_80%)]" aria-hidden="true" />
         {/* Copy */}
-        <motion.div style={{ y: rise }} className="mx-auto flex max-w-[1100px] flex-col items-center px-5 pt-28 text-center sm:pt-32">
+        <motion.div style={{ y: rise }} className="mx-auto flex max-w-[1100px] flex-col items-center px-5 pt-24 text-center">
           <motion.div {...enter(0.05)}><Kicker>Post-quantum custody on Stellar</Kicker></motion.div>
 
           <motion.h1 id="hero-title" {...enter(0.15)} className="display text-glow mt-7 text-[clamp(2.9rem,7.4vw,6rem)]">
