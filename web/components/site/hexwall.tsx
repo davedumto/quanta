@@ -62,12 +62,12 @@ export function HexWall({ className = "" }: { className?: string }) {
       // The beam itself.
       if (!reduce) {
         const g = ctx!.createLinearGradient(beam - 60, 0, beam + 8, 0);
-        g.addColorStop(0, "rgba(165,148,255,0)");
-        g.addColorStop(0.85, "rgba(165,148,255,.16)");
-        g.addColorStop(1, "rgba(127,230,255,.55)");
+        g.addColorStop(0, "rgba(255,255,255,0)");
+        g.addColorStop(0.85, "rgba(255,255,255,.1)");
+        g.addColorStop(1, "rgba(169,214,255,.45)");
         ctx!.fillStyle = g;
         ctx!.fillRect(beam - 60, 0, 68, h);
-        ctx!.fillStyle = "rgba(220,250,255,.9)";
+        ctx!.fillStyle = "rgba(240,246,255,.9)";
         ctx!.fillRect(beam + 7, 0, 1.2, h);
       }
     }

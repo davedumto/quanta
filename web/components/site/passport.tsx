@@ -47,7 +47,7 @@ export function Passport() {
                   <motion.circle cx="60" cy="60" r={r} fill="none" stroke="var(--pq)" strokeWidth="6" strokeLinecap="round"
                     strokeDasharray={c} initial={reduce ? false : { strokeDashoffset: c }} whileInView={{ strokeDashoffset: c * (1 - POSTURE / 100) }}
                     style={reduce ? { strokeDashoffset: c * (1 - POSTURE / 100) } : undefined}
-                    viewport={{ once: true }} transition={{ duration: 1.6, ease: [0.16, 1, 0.3, 1] }} className="drop-shadow-[0_0_8px_var(--pq)]" />
+                    viewport={{ once: true }} transition={{ duration: 1.6, ease: [0.16, 1, 0.3, 1] }} />
                 </svg>
                 <div className="absolute inset-0 grid place-items-center text-center">
                   <div><p className="pixel text-4xl">{POSTURE}</p><p className="label !text-[9px]">posture</p></div>

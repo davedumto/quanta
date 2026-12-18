@@ -30,11 +30,11 @@ export function Proof() {
       <div className="mt-16 grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Reveal className="lg:col-span-4">
           <div className="panel flex h-full flex-col overflow-hidden">
-            <div className="stage stage-violet m-2 rounded-[12px] p-5">
+            <div className="stage stage-chrome m-2 rounded-[12px] p-5">
               <div className="relative z-10 rounded-xl border border-white/15 bg-[#070a12]/75 p-4 backdrop-blur-md">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2.5">
-                    <span className="grid size-9 place-items-center rounded-lg bg-gradient-to-br from-pq to-violet text-[#04121a] shadow-[0_0_24px_-4px_var(--pq)]"><Icon name="logo" className="size-[18px]" /></span>
+                    <span className="grid size-9 place-items-center rounded-lg bg-gradient-to-b from-[#f6f8fa] to-[#c9d0d7] text-ink"><Icon name="logo" className="size-[18px]" /></span>
                     <span><span className="block text-sm font-semibold text-white">quanta-vault</span><span className="mono text-[10px] tracking-widest text-white/60">SOROBAN CONTRACT</span></span>
                   </span>
                   <span className="mono flex items-center gap-1.5 rounded-full bg-pass/15 px-2 py-0.5 text-[10px] text-pass"><span className="size-1.5 rounded-full bg-pass" />DEPLOYED</span>
@@ -72,7 +72,7 @@ export function Proof() {
         </Reveal>
 
         <Reveal className="lg:col-span-8" delay={0.08}>
-          <div className="panel beam overflow-hidden shadow-[0_0_120px_-40px_rgba(165,148,255,.4)]">
+          <div className="panel beam overflow-hidden shadow-[0_40px_100px_-40px_rgba(0,0,0,.9)]">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
               <div role="tablist" aria-label="Filter receipts" className="flex gap-1 rounded-xl border border-line bg-ink-2 p-1">
                 {tabs.map(([k, l, n]) => (

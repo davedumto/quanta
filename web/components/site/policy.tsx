@@ -60,9 +60,9 @@ const mockLockout = (
 
 const guards: { icon: IconName; title: string; body: string; fn: string; stage: string; mock: ReactNode }[] = [
   { icon: "clock", title: "One-way cutover", fn: "arm_deadline", stage: "stage-cl", mock: mockCutover, body: "The owner arms a deadline with a minimum lead time. The guardian can cancel it until it fires. After that, Strict can’t be undone." },
-  { icon: "key", title: "Two-person rule", fn: "set_caps · add_key_slot", stage: "stage-violet", mock: mockQuorum, body: "Changing caps, adding key slots or replacing the guardian needs both owner and guardian authorization." },
+  { icon: "key", title: "Two-person rule", fn: "set_caps · add_key_slot", stage: "stage-chrome", mock: mockQuorum, body: "Changing caps, adding key slots or replacing the guardian needs both owner and guardian authorization." },
   { icon: "rotate", title: "Timelocked rotation", fn: "initiate_rotation", stage: "stage-pq", mock: mockRotation, body: "Rotations wait out a timelock. The guardian can veto a hostile one, and anyone can complete it once it matures." },
-  { icon: "lock", title: "No lockout", fn: "retire_key_slot", stage: "stage-mint", mock: mockLockout, body: "In Strict mode the last active post-quantum slot can’t be retired, so the treasury can never brick itself." },
+  { icon: "lock", title: "No lockout", fn: "retire_key_slot", stage: "stage-pq", mock: mockLockout, body: "In Strict mode the last active post-quantum slot can’t be retired, so the treasury can never brick itself." },
 ];
 
 export function Policy() {

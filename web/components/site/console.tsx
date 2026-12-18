@@ -94,7 +94,7 @@ export function Console() {
       </SectionHead>
 
       <Reveal className="mt-14">
-        <div className="panel beam grid grid-cols-1 overflow-hidden shadow-[0_0_120px_-30px_rgba(127,230,255,.35)] lg:grid-cols-[1.05fr_1fr]">
+        <div className="panel beam grid grid-cols-1 overflow-hidden shadow-[0_40px_100px_-40px_rgba(0,0,0,.9)] lg:grid-cols-[1.05fr_1fr]">
           {/* ── Compose ── */}
           <form onSubmit={execute} className="min-w-0 border-line p-6 sm:p-8 lg:border-r" aria-label="Compose a simulated spend">
             <div className="flex flex-wrap items-center gap-2">

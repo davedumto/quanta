@@ -30,7 +30,7 @@ function MarqueeRun() {
       {MARQUEE.map((item, i) => (
         <span key={item} className="flex items-center gap-12">
           <span>{item}</span>
-          <span className={i % 2 ? "text-violet/70" : "text-pq/70"} aria-hidden="true">✦</span>
+          <span className={i % 2 ? "text-cl/70" : "text-pq/70"} aria-hidden="true">✦</span>
         </span>
       ))}
     </div>
