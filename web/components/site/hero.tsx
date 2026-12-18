@@ -35,8 +35,8 @@ export function Hero() {
   });
 
   return (
-    <section ref={ref} id="top" className="relative isolate overflow-hidden" aria-labelledby="hero-title">
-      <div className="relative flex min-h-[100svh] flex-col justify-center pb-24">
+    <section ref={ref} id="top" className="relative isolate flex min-h-[100svh] flex-col overflow-hidden" aria-labelledby="hero-title">
+      <div className="relative flex min-h-[100svh] flex-1 flex-col justify-center pb-10 lg:min-h-0">
         {/* Dark halo so the copy keeps its contrast where it crosses a bright streak. */}
         <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_55%_42%_at_50%_50%,rgb(5_7_10/.72),transparent_75%)] max-sm:bg-[radial-gradient(ellipse_95%_45%_at_50%_45%,rgb(5_7_10/.75),transparent_80%)]" aria-hidden="true" />
         {/* Copy */}
@@ -61,7 +61,7 @@ export function Hero() {
       </div>
 
       {/* Stat rail */}
-      <motion.dl {...enter(0.6)} className="relative mx-auto -mt-16 grid max-w-[1240px] grid-cols-2 border-y border-line bg-ink/85 backdrop-blur-md lg:grid-cols-4">
+      <motion.dl {...enter(0.6)} className="relative mx-auto grid w-full max-w-[1240px] grid-cols-2 border-y border-line bg-ink/85 backdrop-blur-md lg:grid-cols-4">
         {stats.map((s, i) => (
           <div key={s.label} className={`flex flex-col-reverse px-6 py-7 sm:px-8 ${i % 2 ? "border-l border-line" : ""} ${i === 2 ? "max-lg:border-t lg:border-l" : ""} ${i === 3 ? "max-lg:border-t" : ""}`}>
             <dt className="mono mt-3 text-[11px] uppercase tracking-[.18em] text-muted">{s.label}</dt>
