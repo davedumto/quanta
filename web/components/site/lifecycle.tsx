@@ -79,10 +79,10 @@ export function Lifecycle() {
           </div>
         </aside>
 
-        <ol className="panel !rounded-2xl px-5 sm:px-8 lg:col-span-8">
+        <ol className="border-t border-line lg:col-span-8">
           {chapters.map((ch, i) => (
             <li key={ch.title} ref={(el) => { rows.current[i] = el; }} data-index={i}
-              className="relative grid gap-4 border-b border-line py-9 last:border-b-0 sm:grid-cols-[72px_1fr]">
+              className="relative grid gap-4 border-b border-line py-9 sm:grid-cols-[72px_1fr]">
               {/* Active chapter: a coloured rail instead of dimming the others, so every row stays readable. */}
               <span aria-hidden="true" className={`absolute -left-5 top-9 bottom-9 hidden w-0.5 rounded-full transition-opacity duration-500 sm:-left-8 lg:block ${ch.tone === "cl" ? "bg-cl" : "bg-pq"} ${i === active ? "opacity-100" : "opacity-0"}`} />
               <p className="mono text-sm"><span className={i === active ? (ch.tone === "cl" ? "text-cl" : "text-pq") : "text-muted"}>{pad(i + 1)}</span></p>
