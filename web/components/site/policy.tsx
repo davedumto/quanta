@@ -111,7 +111,7 @@ export function Policy() {
           ))}
         </div>
         <p className="mt-6 max-w-3xl text-sm leading-relaxed text-muted">
-          Before any signature is checked, every spend must name this vault, be under 300 seconds old, carry an unused nonce, fit inside the 30 XLM daily ceiling, and use an ML-DSA key less than 30 days old.
+          Before any signature is checked, every spend must name this vault, arrive before the expiry it was signed with, carry an unused nonce and fit inside the 30 XLM daily ceiling. Spends that need ML-DSA must also use a key less than 30 days old.
         </p>
       </Reveal>
 

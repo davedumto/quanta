@@ -53,10 +53,18 @@ export function Nav() {
     if (!open) return;
     document.documentElement.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    // The menu is hidden from the lg breakpoint up; close it there so the lock is released.
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const onDesktop = () => desktop.matches && setOpen(false);
     window.addEventListener("keydown", onKey);
+    desktop.addEventListener("change", onDesktop);
+    window.addEventListener("resize", onDesktop);
+    onDesktop();
     return () => {
       document.documentElement.style.overflow = "";
       window.removeEventListener("keydown", onKey);
+      desktop.removeEventListener("change", onDesktop);
+      window.removeEventListener("resize", onDesktop);
     };
   }, [open]);
 

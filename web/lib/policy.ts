@@ -12,7 +12,6 @@ export const PER_PERIOD_CAP = 300_000_000; // 30 XLM
 export const PERIOD_HOURS = 24;
 export const KEY_TTL_DAYS = 30;
 export const PAYLOAD_BYTES = 139;
-export const PAYLOAD_TTL_S = 300;
 
 export type PqScheme = "ml-dsa-44" | "ml-dsa-65" | "ml-dsa-87";
 export type TrapCode = "CapExceeded" | "Unauthorized" | "StaleKey";
@@ -74,7 +73,7 @@ export function simulateSpend(input: SpendInput): SpendResult {
   const checks: Check[] = [
     { id: "payload", label: "Payload", detail: `${PAYLOAD_BYTES}-byte canonical layout`, status: "ok" },
     { id: "vault", label: "Vault binding", detail: "payload[0..33] = this contract", status: "ok" },
-    { id: "expiry", label: "Expiry", detail: `signed within ${PAYLOAD_TTL_S}s window`, status: "ok" },
+    { id: "expiry", label: "Expiry", detail: "before its signed expiry", status: "ok" },
     { id: "nonce", label: "Nonce", detail: "unused, replay-safe", status: "ok" },
   ];
 
