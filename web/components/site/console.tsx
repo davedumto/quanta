@@ -184,7 +184,7 @@ export function Console() {
           </form>
 
           {/* ── Trace ── */}
-          <div className="relative flex min-h-[560px] min-w-0 flex-col bg-ink-2/70 p-6 sm:p-8">
+          <div className="relative flex min-h-[560px] min-w-0 flex-col bg-ink-2/95 p-6 sm:p-8">
             <div className="flex items-center justify-between">
               <span className="label">Execution trace</span>
               <span className="mono text-[11px] text-faint">simulated · no network</span>

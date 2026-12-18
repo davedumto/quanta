@@ -96,7 +96,7 @@ body {
 /* ── Panels with instrument corner ticks ──────────────────────────────────── */
 .panel {
   position: relative;
-  background: linear-gradient(180deg, rgb(16 22 30 / 0.72), rgb(10 14 20 / 0.72));
+  background: linear-gradient(180deg, rgb(16 22 30 / 0.94), rgb(10 14 20 / 0.94));
   border: 1px solid var(--line);
   border-radius: 18px;
   backdrop-filter: blur(10px);

@@ -61,7 +61,7 @@ export function Hero() {
       </div>
 
       {/* Stat rail */}
-      <motion.dl {...enter(0.6)} className="relative mx-auto -mt-16 grid max-w-[1240px] grid-cols-2 border-y border-line bg-ink/60 backdrop-blur-md lg:grid-cols-4">
+      <motion.dl {...enter(0.6)} className="relative mx-auto -mt-16 grid max-w-[1240px] grid-cols-2 border-y border-line bg-ink/85 backdrop-blur-md lg:grid-cols-4">
         {stats.map((s, i) => (
           <div key={s.label} className={`flex flex-col-reverse px-6 py-7 sm:px-8 ${i % 2 ? "border-l border-line" : ""} ${i === 2 ? "max-lg:border-t lg:border-l" : ""} ${i === 3 ? "max-lg:border-t" : ""}`}>
             <dt className="mono mt-3 text-[11px] uppercase tracking-[.18em] text-muted">{s.label}</dt>
