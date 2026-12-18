@@ -29,12 +29,23 @@ export function Proof() {
 
       <div className="mt-16 grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Reveal className="lg:col-span-4">
-          <div className="panel ticks flex h-full flex-col p-6 sm:p-7">
-            <p className="label">Vault contract · Testnet</p>
-            <div className="mt-4 flex items-start gap-2">
-              <code className="mono flex-1 break-all text-[13px] leading-6 text-fg">{VAULT_CONTRACT}</code>
-              <CopyButton value={VAULT_CONTRACT} label="contract ID" />
+          <div className="panel flex h-full flex-col overflow-hidden">
+            <div className="stage stage-violet m-2 rounded-[12px] p-5">
+              <div className="relative z-10 rounded-xl border border-white/15 bg-[#070a12]/75 p-4 backdrop-blur-md">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-2.5">
+                    <span className="grid size-9 place-items-center rounded-lg bg-gradient-to-br from-pq to-violet text-[#04121a] shadow-[0_0_24px_-4px_var(--pq)]"><Icon name="logo" className="size-[18px]" /></span>
+                    <span><span className="block text-sm font-semibold text-white">quanta-vault</span><span className="mono text-[10px] tracking-widest text-white/60">SOROBAN CONTRACT</span></span>
+                  </span>
+                  <span className="mono flex items-center gap-1.5 rounded-full bg-pass/15 px-2 py-0.5 text-[10px] text-pass"><span className="size-1.5 rounded-full bg-pass" />DEPLOYED</span>
+                </div>
+                <div className="mt-4 flex items-start gap-2">
+                  <code className="mono flex-1 break-all text-[12px] leading-5 text-white/90">{VAULT_CONTRACT}</code>
+                  <CopyButton value={VAULT_CONTRACT} label="contract ID" />
+                </div>
+              </div>
             </div>
+            <div className="flex flex-1 flex-col px-6 pb-6 pt-3 sm:px-7">
             <ExtLink href={EXPLORER_CONTRACT + VAULT_CONTRACT} className="mt-3 w-fit text-sm">Open on Stellar Expert</ExtLink>
 
             <dl className="mt-8 grid gap-4 border-t border-line pt-6 text-sm">
@@ -47,7 +58,7 @@ export function Proof() {
             <div className="mt-8 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-line bg-line">
               {[[evidenceStats.onChain, "on-chain"], [evidenceStats.pass, "passed"], [evidenceStats.trap, "refused"]].map(([n, l]) => (
                 <div key={String(l)} className="bg-ink-2 px-3 py-4 text-center">
-                  <p className="pixel text-2xl">{n}</p><p className="mt-1 text-[11px] text-muted">{l}</p>
+                  <p className="pixel text-2xl text-glow">{n}</p><p className="mt-1 text-[11px] text-muted">{l}</p>
                 </div>
               ))}
             </div>
@@ -56,11 +67,12 @@ export function Proof() {
               <ExtLink href={EVIDENCE_SOURCE_URL}>EVIDENCE.md</ExtLink>
               <ExtLink href={REPO_URL}>Source</ExtLink>
             </div>
+            </div>
           </div>
         </Reveal>
 
         <Reveal className="lg:col-span-8" delay={0.08}>
-          <div className="panel ticks overflow-hidden">
+          <div className="panel beam overflow-hidden shadow-[0_0_120px_-40px_rgba(165,148,255,.4)]">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
               <div role="tablist" aria-label="Filter receipts" className="flex gap-1 rounded-xl border border-line bg-ink-2 p-1">
                 {tabs.map(([k, l, n]) => (
@@ -88,7 +100,7 @@ export function Proof() {
                   <AnimatePresence initial={false}>
                     {rows.map((r) => (
                       <motion.tr key={r.step} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
-                        className="border-t border-line transition-colors hover:bg-white/[.02]">
+                        className="group border-t border-line transition-colors hover:bg-gradient-to-r hover:from-pq/[.06] hover:to-transparent">
                         <td className="px-5 py-3.5 align-top"><span className="pixel text-xs text-muted">{r.step}</span></td>
                         <td className="px-3 py-3.5">
                           <p className="text-fg">{r.claim}</p>

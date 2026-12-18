@@ -32,48 +32,55 @@ export function Lifecycle() {
         The full migration ran end to end on 14 December 2026. Every step below links to its transaction on Stellar Expert. Expected traps are shown too: a policy is only as good as what it refuses.
       </SectionHead>
 
-      <ol ref={ref} className="relative mt-16 grid gap-3 pl-10 sm:pl-16">
-        <span className="absolute bottom-3 left-[15px] top-3 w-px bg-line sm:left-[23px]" aria-hidden="true" />
+      <ol ref={ref} className="relative mt-16 grid gap-6 pl-12 lg:gap-4 lg:pl-0">
+        <span className="absolute bottom-3 left-[17px] top-3 w-px bg-line lg:left-1/2" aria-hidden="true" />
         <motion.span style={{ scaleY: reduce ? 1 : progress }}
-          className="absolute bottom-3 left-[15px] top-3 w-px origin-top bg-gradient-to-b from-cl via-pq to-pq sm:left-[23px]" aria-hidden="true" />
-        {chapters.map((c, i) => (
-          <Reveal as="li" key={c.title} y={16} className="relative">
-            <span className={`absolute -left-10 top-6 grid size-[31px] place-items-center rounded-full border bg-ink sm:-left-16 sm:size-[47px] ${
-              c.tone === "cl" ? "border-cl/50 text-cl" : c.tone === "pq" ? "border-pq/50 text-pq" : "border-line-2 text-fg"}`}>
-              <span className="pixel text-[11px] sm:text-sm">{String(i + 1).padStart(2, "0")}</span>
-            </span>
-            <div className="panel grid gap-5 p-6 sm:p-7 md:grid-cols-[1fr_auto] md:items-center">
-              <div>
-                <h3 className="text-xl font-semibold tracking-tight">{c.title}</h3>
-                <p className="mt-2 max-w-2xl leading-relaxed text-muted">{c.body}</p>
+          className="absolute bottom-3 left-[17px] top-3 w-[2px] origin-top -translate-x-[0.5px] bg-gradient-to-b from-cl via-pq to-violet shadow-[0_0_16px_rgba(127,230,255,.7)] lg:left-1/2" aria-hidden="true" />
+        {chapters.map((c, i) => {
+          const right = i % 2 === 1;
+          const glow = c.tone === "cl" ? "var(--cl)" : c.tone === "pq" ? "var(--pq)" : "var(--violet)";
+          return (
+            <Reveal as="li" key={c.title} y={16} className="relative lg:grid lg:grid-cols-2 lg:gap-20">
+              <span className="absolute -left-12 top-7 grid size-[35px] place-items-center rounded-full border bg-ink lg:left-1/2 lg:-translate-x-1/2"
+                style={{ borderColor: glow, boxShadow: `0 0 0 5px var(--ink), 0 0 26px -2px ${glow}`, color: glow }}>
+                <span className="pixel text-[12px]">{String(i + 1).padStart(2, "0")}</span>
+              </span>
+              <span className={`absolute top-[45px] hidden h-px w-14 lg:block ${right ? "left-[calc(50%+18px)]" : "right-[calc(50%+18px)]"}`}
+                style={{ background: `linear-gradient(${right ? "90deg" : "270deg"}, ${glow}, transparent)` }} aria-hidden="true" />
+              <div className={`panel group relative overflow-hidden p-6 transition duration-500 hover:border-line-2 sm:p-7 ${right ? "lg:col-start-2" : ""}`}>
+                <span className="grad-plasma pointer-events-none absolute -right-2 -top-6 select-none text-[7rem] font-bold leading-none opacity-[.07] transition duration-700 group-hover:opacity-[.14]" aria-hidden="true">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <h3 className="relative text-xl font-semibold tracking-tight">{c.title}</h3>
+                <p className="relative mt-2 leading-relaxed text-muted">{c.body}</p>
+                <ul className="relative mt-5 flex flex-wrap gap-2">
+                  {c.steps.map((s) => {
+                    const r = byStep.get(s);
+                    if (!r) return null;
+                    const cls = `mono inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition ${
+                      r.kind === "pass" ? "border-pass/25 bg-pass/[.04] text-pass" : "border-trap/30 bg-trap/[.04] text-trap"}`;
+                    const content = <>
+                      <Icon name={r.kind === "pass" ? "check" : "block"} className="size-3" />
+                      <span className="text-fg/80">{s}</span>
+                      <span className="text-muted">{r.outcome}</span>
+                    </>;
+                    return (
+                      <li key={s}>
+                        {r.tx ? (
+                          <a href={txHref(r.tx)} target="_blank" rel="noopener noreferrer" className={`${cls} hover:bg-white/5`} title={r.claim}>
+                            {content}<Icon name="external" className="size-3 text-muted" /><span className="sr-only"> step {s} transaction (opens in a new tab)</span>
+                          </a>
+                        ) : (
+                          <span className={`${cls} border-dashed`} title={`${r.claim}: trapped in simulation, no transaction sent`}>{content}</span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
-              <ul className="flex flex-wrap gap-2 md:max-w-[340px] md:justify-end">
-                {c.steps.map((s) => {
-                  const r = byStep.get(s);
-                  if (!r) return null;
-                  const cls = `mono inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition ${
-                    r.kind === "pass" ? "border-pass/25 text-pass" : "border-trap/30 text-trap"}`;
-                  const content = <>
-                    <Icon name={r.kind === "pass" ? "check" : "block"} className="size-3" />
-                    <span className="text-fg/80">{s}</span>
-                    <span className="text-muted">{r.outcome}</span>
-                  </>;
-                  return (
-                    <li key={s}>
-                      {r.tx ? (
-                        <a href={txHref(r.tx)} target="_blank" rel="noopener noreferrer" className={`${cls} hover:bg-white/5`} title={r.claim}>
-                          {content}<Icon name="external" className="size-3 text-muted" /><span className="sr-only"> step {s} transaction (opens in a new tab)</span>
-                        </a>
-                      ) : (
-                        <span className={`${cls} border-dashed`} title={`${r.claim}: trapped in simulation, no transaction sent`}>{content}</span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          </Reveal>
-        ))}
+            </Reveal>
+          );
+        })}
       </ol>
     </section>
   );

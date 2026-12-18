@@ -3,7 +3,7 @@
 import { motion, useReducedMotion } from "motion/react";
 import { Icon } from "@/components/icon";
 import { PassportCheck } from "@/components/passport-check";
-import { ExtLink, Reveal, SectionHead } from "@/components/site/primitives";
+import { ExtLink, Holo, Reveal, SectionHead } from "@/components/site/primitives";
 import { short, txHref, VAULT_CONTRACT } from "@/lib/evidence";
 import { PASSPORT_TX } from "@/lib/rehearsal";
 
@@ -28,7 +28,8 @@ export function Passport() {
 
       <div className="mt-16 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Reveal>
-          <article className="panel ticks relative h-full overflow-hidden p-6 sm:p-8" aria-label="Policy passport">
+          <Holo className="h-full">
+          <article className="relative h-full overflow-hidden p-6 sm:p-8" aria-label="Policy passport">
             <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full border border-pq/10" aria-hidden="true" />
             <div className="pointer-events-none absolute -right-10 -top-10 size-44 rounded-full border border-pq/15" aria-hidden="true" />
             <div className="flex items-center justify-between">
@@ -74,10 +75,11 @@ export function Passport() {
             </dl>
             <p className="mt-6 text-xs leading-relaxed text-faint">Values as published in the recorded run’s passport. The demo vault used one key for both owner and guardian, and the passport reports quorum as false.</p>
           </article>
+          </Holo>
         </Reveal>
 
         <Reveal delay={0.08}>
-          <div className="panel ticks h-full p-6 sm:p-8"><PassportCheck /></div>
+          <div className="panel beam h-full p-6 sm:p-8"><PassportCheck /></div>
         </Reveal>
       </div>
     </section>

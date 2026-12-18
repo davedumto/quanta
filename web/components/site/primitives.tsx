@@ -143,3 +143,29 @@ export function CountUp({ value, className = "" }: { value: number; className?: 
   }, [value]);
   return <span ref={ref} className={`tnum ${className}`}><span className="sr-only">{value.toLocaleString("en")}</span><span aria-hidden="true">{n.toLocaleString("en")}</span></span>;
 }
+
+/** Holographic card: tilts toward the pointer with a moving iridescent sheen. */
+export function Holo({ children, className = "" }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  function move(e: PointerEvent<HTMLDivElement>) {
+    const el = ref.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const r = el.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+    el.style.setProperty("--px", `${px * 100}%`);
+    el.style.setProperty("--py", `${py * 100}%`);
+    el.style.setProperty("--rx", `${(0.5 - py) * 9}deg`);
+    el.style.setProperty("--ry", `${(px - 0.5) * 11}deg`);
+  }
+  function leave() {
+    const el = ref.current;
+    if (!el) return;
+    el.style.setProperty("--rx", "0deg");
+    el.style.setProperty("--ry", "0deg");
+  }
+  return (
+    <div className="[perspective:1200px]">
+      <div ref={ref} onPointerMove={move} onPointerLeave={leave} className={`holo ${className}`}>{children}</div>
+    </div>
+  );
+}
