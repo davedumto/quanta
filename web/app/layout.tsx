@@ -1,4 +1,3 @@
-import { SiteBackground } from "@/components/site/site-background";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { GeistSans } from "geist/font/sans";
@@ -13,19 +12,6 @@ const display = localFont({
   weight: "200 900",
   style: "normal",
   declarations: [{ prop: "font-stretch", value: "75% 125%" }],
-  display: "swap",
-});
-const serif = localFont({
-  src: "./fonts/instrument-serif-latin-400-italic.woff2",
-  variable: "--font-serif",
-  weight: "400",
-  style: "italic",
-  display: "swap",
-});
-const dots = localFont({
-  src: "./fonts/doto-latin-full-normal.woff2",
-  variable: "--font-dots",
-  weight: "100 900",
   display: "swap",
 });
 const label = localFont({
@@ -50,9 +36,8 @@ export const viewport: Viewport = { themeColor: "#05070a", colorScheme: "dark" }
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable} ${display.variable} ${serif.variable} ${dots.variable} ${label.variable}`}>
+    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable} ${display.variable} ${label.variable}`}>
       <body>
-        <SiteBackground />
         {children}
       </body>
     </html>

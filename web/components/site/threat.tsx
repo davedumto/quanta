@@ -1,27 +1,31 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
-import { HexWall } from "@/components/site/hexwall";
+import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
+import type { MotionValue } from "motion/react";
+import { useRef } from "react";
 import { Reveal, SectionHead } from "@/components/site/primitives";
 
-const threats: { label: string; note: string; title: string; body: string }[] = [
+const STATEMENT =
+  "Every G-address is a public key, written to the ledger forever. An attacker only has to read it once and wait.";
+
+const threats: { n: string; title: string; body: string; note: string }[] = [
   {
-    label: "01 · The exposure",
-    note: "",
-    title: "Every G-address is a public key, on the ledger forever.",
-    body: "Once an account holds funds, its Ed25519 key is readable by anyone, in every archive, indefinitely. An attacker only has to collect it once.",
+    n: "01",
+    title: "Harvest now, forge later",
+    body: "Once an account holds funds, its Ed25519 key is readable by anyone, in every archive, indefinitely.",
+    note: "Exposure · every funded account",
   },
   {
-    label: "02 · The attack",
-    note: "Breaks · Ed25519 discrete log",
+    n: "02",
     title: "Shor’s algorithm forges",
     body: "A large enough quantum computer solves the elliptic-curve discrete log. Then an attacker can sign as any Ed25519 key it has seen.",
+    note: "Breaks · Ed25519 discrete log",
   },
   {
-    label: "03 · The constraint",
-    note: "Answer · a cutover the owner arms",
+    n: "03",
     title: "Treasuries can’t move overnight",
     body: "DAOs, anchors and funds hold keys for years. Migration needs a deadline enforced on-chain, not a reminder in a runbook.",
+    note: "Answer · a cutover the owner arms",
   },
 ];
 
@@ -33,88 +37,96 @@ const sizes = [
 ] as const;
 const MAX = 4627;
 
+function Word({ word, i, total, progress }: { word: string; i: number; total: number; progress: MotionValue<number> }) {
+  const start = i / total, end = start + 1 / total;
+  const color = useTransform(progress, [start, end], ["rgb(233 237 241 / .16)", "rgb(233 237 241 / 1)"]);
+  return <motion.span style={{ color }}>{word} </motion.span>;
+}
+
+/** A statement that lights up word by word as it crosses the viewport. */
+function Statement() {
+  const reduce = useReducedMotion();
+  const ref = useRef<HTMLParagraphElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.85", "end 0.45"] });
+  const words = STATEMENT.split(" ");
+  return (
+    <p ref={ref} className="h2 max-w-[18ch] text-[clamp(2.4rem,5.6vw,5.25rem)] lg:max-w-[20ch]">
+      {reduce ? STATEMENT : words.map((w, i) => <Word key={i} word={w} i={i} total={words.length} progress={scrollYProgress} />)}
+    </p>
+  );
+}
+
 export function Threat() {
   const reduce = useReducedMotion();
   return (
-    <section id="threat" className="relative mx-auto max-w-[1240px] px-5 py-28 sm:px-8 sm:py-36" aria-labelledby="threat-title">
-      <SectionHead id="threat-title" index="01" kicker="The threat" title={<>Every signature on Stellar has a <span className="serif text-cl">shelf life</span>.</>}>
+    <section id="threat" className="relative mx-auto max-w-[1400px] px-5 py-28 sm:px-8 sm:py-40" aria-labelledby="threat-title">
+      <SectionHead id="threat-title" index="01" kicker="The threat" title="Every signature on Stellar has a shelf life.">
         Treasury keys tend to outlast the security assumptions behind them. Quantum-safe signatures are already standardised as FIPS 204, and Protocol 30 brings ML-DSA verification to Soroban through CAP-0087. What’s missing is a safe way for a treasury to switch.
       </SectionHead>
 
-      <div className="mt-16 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Reveal className="lg:col-span-2 lg:row-span-2">
-          <article className="panel relative h-full min-h-[420px] overflow-hidden">
-            <HexWall className="absolute inset-0 h-full w-full" />
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_70%_at_20%_100%,var(--ink)_15%,transparent_70%)]" aria-hidden="true" />
-            <div className="relative flex h-full flex-col justify-end p-7 sm:p-9">
-              <p className="mono flex items-center gap-2 text-[11px] tracking-[.2em] text-cl">
-                <span className="size-1.5 animate-pulse rounded-full bg-cl" aria-hidden="true" /> HARVEST NOW · FORGE LATER
-              </p>
-              <h3 className="mt-4 max-w-md text-2xl font-semibold tracking-tight sm:text-[2rem] sm:leading-[1.15]">{threats[0].title}</h3>
-              <p className="mt-3 max-w-md leading-relaxed text-muted">{threats[0].body}</p>
-            </div>
-          </article>
-        </Reveal>
-        {threats.slice(1).map((t, i) => (
-          <Reveal key={t.title} delay={0.08 + i * 0.08}>
-            <div className="panel ticks flex h-full flex-col p-7">
-              <p className="font-label text-[11px] uppercase tracking-[.16em] text-cl">{t.label}</p>
-              <h3 className="mt-6 text-xl font-semibold tracking-tight">{t.title}</h3>
-              <p className="mt-3 flex-1 leading-relaxed text-muted">{t.body}</p>
-              <p className="mono mt-6 border-t border-line pt-4 text-xs text-faint">{t.note}</p>
+      <div className="mt-28 sm:mt-40">
+        <Statement />
+      </div>
+
+      <ol className="mt-24 border-t border-line sm:mt-32">
+        {threats.map((t, i) => (
+          <Reveal as="li" key={t.n} delay={i * 0.05} className="grid gap-4 border-b border-line py-10 lg:grid-cols-12 lg:gap-10">
+            <span className="font-label text-xs text-faint lg:col-span-1 lg:pt-2">{t.n}</span>
+            <h3 className="h3 text-[clamp(1.9rem,3.4vw,3rem)] lg:col-span-5">{t.title}</h3>
+            <div className="lg:col-span-6 lg:pt-1">
+              <p className="max-w-xl text-[1.0625rem] leading-relaxed text-fg/80">{t.body}</p>
+              <p className="font-label mt-5 text-[11px] uppercase tracking-[.14em] text-muted">{t.note}</p>
             </div>
           </Reveal>
         ))}
-      </div>
+      </ol>
 
-      <Reveal className="mt-4">
-        <div className="panel ticks grid gap-10 p-7 sm:p-10 lg:grid-cols-12">
-          <div className="lg:col-span-4">
-            <p className="label">The on-chain cost of quantum safety</p>
-            <h3 className="mt-4 text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Up to 72× larger signatures, still within one Soroban call.</h3>
-            <p className="mt-4 leading-relaxed text-muted">
-              The vault checks each key’s exact byte length when the slot is added, and verifies signatures with the host’s native ML-DSA functions, not WASM-side crypto.
-            </p>
-            <div className="mt-6 flex gap-5 text-sm text-muted">
-              <span className="flex items-center gap-2"><i className="h-2 w-5 rounded-sm bg-fg/30" aria-hidden="true" />Public key</span>
-              <span className="flex items-center gap-2"><i className="h-2 w-5 rounded-sm bg-pq" aria-hidden="true" />Signature</span>
-            </div>
+      <div className="mt-28 grid gap-12 sm:mt-36 lg:grid-cols-12 lg:gap-10">
+        <Reveal className="lg:col-span-5">
+          <p className="eyebrow">The on-chain cost of quantum safety</p>
+          <p className="pixel mt-8 text-[clamp(7rem,16vw,15rem)] text-pq">72×</p>
+          <p className="mt-6 max-w-md text-[1.0625rem] leading-relaxed text-fg/80">
+            Larger signatures, still within one Soroban call. The vault checks each key’s exact byte length when the slot is added, and verifies with the host’s native ML-DSA functions, not WASM-side crypto.
+          </p>
+          <div className="mt-6 flex gap-5 text-sm text-muted">
+            <span className="flex items-center gap-2"><i className="h-2 w-5 bg-fg/30" aria-hidden="true" />Public key</span>
+            <span className="flex items-center gap-2"><i className="h-2 w-5 bg-pq" aria-hidden="true" />Signature</span>
           </div>
-          <div className="lg:col-span-8">
-            <table className="w-full border-separate border-spacing-y-4 text-left">
-              <caption className="sr-only">Public key and signature sizes in bytes</caption>
-              <thead className="sr-only"><tr><th>Scheme</th><th>Sizes</th></tr></thead>
-              <tbody>
-                {sizes.map((s, i) => (
-                  <tr key={s.scheme}>
-                    <th scope="row" className="w-32 pr-4 align-top font-normal sm:w-40">
-                      <span className={`mono block text-sm ${s.tone === "pq" ? "text-fg" : "text-cl"}`}>{s.scheme}</span>
-                      <span className="text-xs text-faint">{s.note}</span>
-                    </th>
-                    <td className="space-y-1.5">
-                      {([["pk", s.pk, "Public key"], ["sig", s.sig, "Signature"]] as const).map(([k, v, name]) => (
-                        <div key={k} className="flex items-center gap-3">
-                          <div className="relative h-2.5 flex-1 overflow-hidden rounded-sm bg-white/[.03]">
-                            <motion.div
-                              className={`absolute inset-y-0 left-0 rounded-sm ${k === "sig" ? (s.tone === "pq" ? "bg-pq" : "bg-cl") : "bg-fg/30"}`}
-                              initial={reduce ? false : { width: 0 }}
-                              whileInView={{ width: `${Math.max(0.6, (v / MAX) * 100)}%` }}
-                              viewport={{ once: true }}
-                              transition={{ duration: 1.2, delay: 0.1 + i * 0.08, ease: [0.16, 1, 0.3, 1] }}
-                              style={reduce ? { width: `${Math.max(0.6, (v / MAX) * 100)}%` } : undefined}
-                            />
-                          </div>
-                          <span className="mono w-16 text-right text-xs text-muted tnum"><span className="sr-only">{name}: </span>{v.toLocaleString("en")} B</span>
+        </Reveal>
+        <Reveal className="lg:col-span-7 lg:pt-16" delay={0.08}>
+          <table className="w-full text-left">
+            <caption className="sr-only">Public key and signature sizes in bytes</caption>
+            <thead className="sr-only"><tr><th>Scheme</th><th>Sizes</th></tr></thead>
+            <tbody>
+              {sizes.map((s, i) => (
+                <tr key={s.scheme} className="border-t border-line">
+                  <th scope="row" className="w-32 py-6 pr-4 align-top font-normal sm:w-44">
+                    <span className={`h3 block text-xl ${s.tone === "pq" ? "text-fg" : "text-cl"}`}>{s.scheme}</span>
+                    <span className="font-label text-[10px] uppercase tracking-[.14em] text-faint">{s.note}</span>
+                  </th>
+                  <td className="space-y-2 py-6">
+                    {([["pk", s.pk, "Public key"], ["sig", s.sig, "Signature"]] as const).map(([k, v, name]) => (
+                      <div key={k} className="flex items-center gap-3">
+                        <div className="relative h-2 flex-1 bg-white/[.04]">
+                          <motion.div
+                            className={`absolute inset-y-0 left-0 ${k === "sig" ? (s.tone === "pq" ? "bg-pq" : "bg-cl") : "bg-fg/30"}`}
+                            initial={reduce ? false : { width: 0 }}
+                            whileInView={{ width: `${Math.max(0.6, (v / MAX) * 100)}%` }}
+                            viewport={{ once: true }}
+                            transition={{ duration: 1.2, delay: 0.1 + i * 0.08, ease: [0.16, 1, 0.3, 1] }}
+                            style={reduce ? { width: `${Math.max(0.6, (v / MAX) * 100)}%` } : undefined}
+                          />
                         </div>
-                      ))}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </Reveal>
+                        <span className="mono w-16 text-right text-xs text-muted tnum"><span className="sr-only">{name}: </span>{v.toLocaleString("en")} B</span>
+                      </div>
+                    ))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Reveal>
+      </div>
     </section>
   );
 }

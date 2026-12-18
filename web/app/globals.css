@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 /* ── Tokens ─────────────────────────────────────────────────────────────────
-   Colour carries meaning: amber = classical Ed25519, ice = post-quantum ML-DSA.
-   Both are taken from the Chrome Arcs background's own streak fringes; no other hues.
+   One accent. Ice (--pq) marks what is post-quantum: ML-DSA, Strict mode, the
+   deadline. Classical Ed25519 (--cl) is a warm grey: the thing being retired.
+   Green and red appear only as pass/trap status.
    Contrast for every text token against --ink is checked in tests/presentation.test.ts. */
 :root {
   --ink: #05070a;
@@ -12,7 +13,7 @@
   --muted: #8d98a5;
   --faint: #7a8592;
   --pq: #a9d6ff;
-  --cl: #ffa25c;
+  --cl: #bdb7ad;
   --pass: #6ef0a8;
   --trap: #ff6b7a;
   --focus: #a9d6ff;
@@ -64,12 +65,10 @@ body {
   border-radius: 4px;
 }
 
-/* Dot-matrix numerals: the same dots as the particle field. Large sizes only. */
-.pixel { font-family: var(--font-dots), var(--font-geist-mono), monospace; font-weight: 800; letter-spacing: .02em; }
-/* One italic serif word per headline: the human beat inside the machine type. */
-.serif {
-  font-family: var(--font-serif), Georgia, serif; font-style: italic; font-weight: 400;
-  letter-spacing: -0.01em; font-size: 1.1em; line-height: 0; padding-right: .08em; margin-right: -.13em;
+/* Poster numerals: the condensed display face with tabular figures. */
+.pixel {
+  font-family: var(--font-display), var(--font-sans); font-stretch: 75%; font-weight: 760;
+  letter-spacing: -0.01em; line-height: .9; font-variant-numeric: tabular-nums;
 }
 .font-label { font-family: var(--font-label), var(--font-mono); font-stretch: 100%; }
 .mono { font-family: var(--font-mono); font-feature-settings: "zero", "ss02"; }
@@ -92,20 +91,21 @@ body {
 }
 .skip-link:focus { top: 1rem; }
 
-/* ── Panels with instrument corner ticks ──────────────────────────────────── */
+/* ── Panels: a hairline box, no glass, no glow ─────────────────────────────── */
 .panel {
   position: relative;
-  background: linear-gradient(180deg, rgb(16 22 30 / 0.94), rgb(10 14 20 / 0.94));
+  background: var(--ink-2);
   border: 1px solid var(--line);
-  border-radius: 18px;
-  backdrop-filter: blur(10px);
+  border-radius: 4px;
 }
-.ticks::before, .ticks::after {
-  content: ""; position: absolute; width: 10px; height: 10px; pointer-events: none;
-  border-color: var(--line-2); border-style: solid;
+
+/* Small mono line above a heading: a dot, then the words. */
+.eyebrow {
+  font-family: var(--font-label), var(--font-mono); font-stretch: 100%;
+  font-size: .6875rem; letter-spacing: .16em; text-transform: uppercase; color: var(--muted);
+  display: inline-flex; align-items: center; gap: .6rem;
 }
-.ticks::before { top: -1px; left: -1px; border-width: 1px 0 0 1px; border-top-left-radius: 18px; }
-.ticks::after { bottom: -1px; right: -1px; border-width: 0 1px 1px 0; border-bottom-right-radius: 18px; }
+.eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: var(--pq); }
 
 /* ── Buttons ──────────────────────────────────────────────────────────────── */
 .btn {
@@ -162,28 +162,32 @@ body {
 }
 
 /* ── Type ─────────────────────────────────────────────────────────────────── */
+/* Poster type: Hubot Sans at its narrowest width, set tight. */
 .display {
   font-family: var(--font-display), var(--font-sans);
-  font-stretch: 118%;
-  font-weight: 780;
-  letter-spacing: -0.035em;
-  line-height: .95;
+  font-stretch: 75%;
+  font-weight: 800;
+  letter-spacing: -0.012em;
+  line-height: .86;
   text-wrap: balance;
 }
 .h2 {
   font-family: var(--font-display), var(--font-sans);
-  font-stretch: 112%;
-  font-weight: 720;
-  letter-spacing: -0.03em;
-  line-height: 1;
+  font-stretch: 75%;
+  font-weight: 760;
+  letter-spacing: -0.01em;
+  line-height: .9;
   text-wrap: balance;
+}
+.h3 {
+  font-family: var(--font-display), var(--font-sans);
+  font-stretch: 80%;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  line-height: 1;
 }
 .lede { color: var(--muted); line-height: 1.6; text-wrap: pretty; }
 
-.grad-pq {
-  background: linear-gradient(100deg, #e9fbff 0%, var(--pq) 45%, #4fb8ff 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-}
 .strike-cl {
   color: var(--cl);
   text-decoration: line-through;
@@ -191,7 +195,6 @@ body {
   text-decoration-color: rgb(255 162 92 / .7);
 }
 
-/* ── Marquee ──────────────────────────────────────────────────────────────── */
 /* Pulsing status light */
 .beacon { position: relative; width: 7px; height: 7px; border-radius: 999px; background: var(--pass); }
 .beacon::after {
@@ -199,15 +202,6 @@ body {
   border: 1px solid var(--pass); animation: beacon 2.4s ease-out infinite;
 }
 @keyframes beacon { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
-
-/* Scanning line inside the console verdict */
-.scan { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
-.scan::before {
-  content: ""; position: absolute; left: 0; right: 0; height: 40%;
-  background: linear-gradient(180deg, transparent, rgb(169 214 255 / .08), transparent);
-  animation: scan 1.4s linear infinite;
-}
-@keyframes scan { from { transform: translateY(-100%); } to { transform: translateY(250%); } }
 
 /* Details/summary reset */
 details > summary { list-style: none; cursor: pointer; }
@@ -222,77 +216,20 @@ details > summary::-webkit-details-marker { display: none; }
 }
 
 
-/* ── Crypto-futurist layer ────────────────────────────────────────────────── */
-
-/* Primary button: polished chrome with a white sheen that sweeps across. */
-.btn-glow {
-  position: relative; overflow: hidden; color: var(--ink);
-  background: linear-gradient(180deg, #f6f8fa 0%, #d5dbe1 100%);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / .6) inset, 0 -1px 0 0 rgb(5 7 10 / .25) inset, 0 10px 28px -12px rgb(0 0 0 / .9);
-}
-.btn-glow::after {
-  content: ""; position: absolute; inset: 0; transform: translateX(-120%);
-  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .85) 50%, transparent 70%);
-}
-/* The sheen crosses once on hover, not on a loop. */
-.btn-glow:hover::after { animation: sweep .9s ease-out; }
-.btn-glow:hover { background: linear-gradient(180deg, #ffffff 0%, #e3e8ed 100%); }
-@keyframes sweep { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
-
-.grad-plasma {
-  background: linear-gradient(95deg, #ffffff 0%, var(--pq) 70%);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-}
-/* Not a glow: a soft dark shadow that lifts type off the arcs. */
-.text-glow { text-shadow: 0 2px 30px rgb(0 0 0 / .55); }
-
-/* Feature-card stage: dark chrome with one sheen from the top edge. */
-.stage { position: relative; overflow: hidden; background: linear-gradient(170deg, #161b22 0%, #0b0e13 70%); box-shadow: inset 0 1px 0 rgb(255 255 255 / .08); }
-.stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(rgb(255 255 255 / .07) 1px, transparent 1.2px); background-size: 16px 16px; mask-image: linear-gradient(to bottom, #000, transparent 85%); }
-.stage-pq { background: radial-gradient(110% 70% at 20% 0%, rgb(169 214 255 / .2), transparent 60%), linear-gradient(170deg, #161b22 0%, #0b0e13 70%); }
-.stage-cl { background: radial-gradient(110% 70% at 50% 0%, rgb(255 178 122 / .2), transparent 60%), linear-gradient(170deg, #161b22 0%, #0b0e13 70%); }
-.stage-chrome { background: radial-gradient(110% 70% at 80% 0%, rgb(255 255 255 / .13), transparent 60%), linear-gradient(170deg, #161b22 0%, #0b0e13 70%); }
-
-/* Holographic credential */
-.holo {
-  --px: 50%; --py: 30%; --rx: 0deg; --ry: 0deg;
-  position: relative; border-radius: 22px; isolation: isolate;
-  transform: rotateX(var(--rx)) rotateY(var(--ry));
-  transition: transform .35s cubic-bezier(.2,.8,.2,1);
-  background: linear-gradient(160deg, #141920 0%, #0a0d12 60%, #0c0e12 100%);
-  box-shadow: 0 40px 100px -40px rgb(0 0 0 / .9), 0 0 0 1px rgb(255 255 255 / .06) inset;
-}
-.holo::before {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
-  background: conic-gradient(from 200deg at var(--px) var(--py), #a9d6ff, #ffffff, #ffb27a, #3a4048, #a9d6ff);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor; mask-composite: exclude; opacity: .7;
-}
-.holo::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1; mix-blend-mode: color-dodge; opacity: .35;
-  background:
-    radial-gradient(400px circle at var(--px) var(--py), rgb(255 255 255 / .22), transparent 45%),
-    repeating-linear-gradient(115deg, rgb(169 214 255 / .10) 0 2px, rgb(255 255 255 / .08) 2px 4px, rgb(255 178 122 / .08) 4px 6px, transparent 6px 14px);
-  background-position: 0 0, calc(var(--px) * .4) calc(var(--py) * .4);
-}
-.holo > * { position: relative; z-index: 3; }
+/* Primary button: the one accent, flat. */
+.btn-glow { color: var(--ink); background: var(--pq); }
+.btn-glow:hover { background: #cfe8ff; }
 
 /* ── Cinematic footer (ported from StellarCade's CinematicFooter) ─────────── */
 @keyframes footer-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .footer-marquee-track { animation: footer-marquee 40s linear infinite; }
 .footer-giant {
-  font-family: var(--font-display), var(--font-sans); font-stretch: 110%;
-  font-size: 11.4vw; line-height: .75; font-weight: 900; letter-spacing: -0.05em;
+  font-family: var(--font-display), var(--font-sans); font-stretch: 75%;
+  font-size: 27vw; line-height: .75; font-weight: 900; letter-spacing: -0.05em;
   color: transparent; -webkit-text-stroke: 1px rgb(233 237 241 / .06);
   background: linear-gradient(180deg, rgb(233 237 241 / .11) 0%, transparent 60%);
   -webkit-background-clip: text; background-clip: text;
 }
-.footer-text-glow {
-  background: linear-gradient(180deg, var(--fg) 0%, rgb(233 237 241 / .42) 100%);
-  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 20px rgb(233 237 241 / .15));
-}
-.footer-text-glow .serif { -webkit-text-fill-color: var(--pq); }
 .footer-pill {
   color: var(--fg);
   background: linear-gradient(145deg, rgb(233 237 241 / .05) 0%, rgb(233 237 241 / .015) 100%);
@@ -327,6 +264,5 @@ details > summary::-webkit-details-marker { display: none; }
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
-  .btn-glow::after, .footer-marquee-track { animation: none; }
-  .holo { transform: none !important; }
+  .footer-marquee-track { animation: none; }
 }

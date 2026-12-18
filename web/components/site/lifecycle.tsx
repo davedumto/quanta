@@ -47,8 +47,8 @@ export function Lifecycle() {
   const c = chapters[active];
 
   return (
-    <section id="lifecycle" className="relative mx-auto max-w-[1240px] px-5 py-28 sm:px-8 sm:py-36" aria-labelledby="lifecycle-title">
-      <SectionHead id="lifecycle-title" index="04" kicker="The lifecycle" title={<>One vault, start to finish. <span className="text-muted">All on <span className="serif text-pq">Testnet</span>.</span></>}>
+    <section id="lifecycle" className="relative mx-auto max-w-[1400px] px-5 py-28 sm:px-8 sm:py-40" aria-labelledby="lifecycle-title">
+      <SectionHead id="lifecycle-title" index="04" kicker="The lifecycle" title="One vault, start to finish, on Testnet.">
         The full migration ran end to end on 14 December 2026. Every step below links to its transaction on Stellar Expert. Expected traps are shown too: a policy is only as good as what it refuses.
       </SectionHead>
 
@@ -56,17 +56,17 @@ export function Lifecycle() {
         <aside className="hidden lg:col-span-4 lg:block" aria-hidden="true">
           <div className="sticky top-28">
             <p className="label">Chapter</p>
-            <div className="relative mt-3 h-[8.5rem] overflow-hidden">
+            <div className="relative mt-3 h-[9.5rem] overflow-hidden">
               <AnimatePresence mode="popLayout" initial={false}>
                 <motion.p key={active}
                   initial={reduce ? false : { y: "60%", opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={reduce ? undefined : { y: "-60%", opacity: 0 }}
                   transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                  className={`pixel absolute inset-0 text-[8.5rem] leading-none ${c.tone === "cl" ? "text-cl" : "text-pq"}`}>
+                  className={`pixel absolute inset-0 text-[10rem] leading-none ${c.tone === "cl" ? "text-cl" : "text-pq"}`}>
                   {pad(active + 1)}
                 </motion.p>
               </AnimatePresence>
             </div>
-            <p className="mt-5 min-h-[4rem] text-2xl font-semibold leading-tight tracking-tight">{c.title}</p>
+            <p className="h3 mt-5 min-h-[4.5rem] text-[2.25rem]">{c.title}</p>
             <div className="mt-6 flex gap-1.5">
               {chapters.map((ch, i) => (
                 <span key={ch.title} className={`h-1 flex-1 rounded-full transition-colors duration-500 ${i <= active ? (ch.tone === "cl" ? "bg-cl" : "bg-pq") : "bg-line-2"}`} />
@@ -87,7 +87,7 @@ export function Lifecycle() {
               <span aria-hidden="true" className={`absolute -left-5 top-9 bottom-9 hidden w-0.5 rounded-full transition-opacity duration-500 sm:-left-8 lg:block ${ch.tone === "cl" ? "bg-cl" : "bg-pq"} ${i === active ? "opacity-100" : "opacity-0"}`} />
               <p className="mono text-sm"><span className={i === active ? (ch.tone === "cl" ? "text-cl" : "text-pq") : "text-muted"}>{pad(i + 1)}</span></p>
               <div className="min-w-0">
-                <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{ch.title}</h3>
+                <h3 className="h3 text-[1.9rem] sm:text-[2.25rem]">{ch.title}</h3>
                 <p className="mt-2 max-w-2xl leading-relaxed text-fg/75">{ch.body}</p>
                 <ul className="mono mt-6 divide-y divide-line border-y border-line text-[13px]">
                   {ch.steps.map((step) => {

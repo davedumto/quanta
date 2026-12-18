@@ -3,7 +3,7 @@
 import { motion, useReducedMotion } from "motion/react";
 import { Icon } from "@/components/icon";
 import { PassportCheck } from "@/components/passport-check";
-import { ExtLink, Holo, Reveal, SectionHead } from "@/components/site/primitives";
+import { ExtLink, Reveal, SectionHead } from "@/components/site/primitives";
 import { short, txHref, VAULT_CONTRACT } from "@/lib/evidence";
 import { PASSPORT_TX } from "@/lib/rehearsal";
 
@@ -21,15 +21,14 @@ export function Passport() {
   const r = 52, c = 2 * Math.PI * r;
 
   return (
-    <section id="passport" className="relative mx-auto max-w-[1240px] px-5 py-28 sm:px-8 sm:py-36" aria-labelledby="passport-title">
-      <SectionHead id="passport-title" index="06" kicker="The passport" title={<>A posture you can <span className="serif grad-pq">verify</span>, not just read.</>}>
+    <section id="passport" className="relative mx-auto max-w-[1400px] px-5 py-28 sm:px-8 sm:py-40" aria-labelledby="passport-title">
+      <SectionHead id="passport-title" index="06" kicker="The passport" title="A posture you can verify, not just read.">
         The vault publishes a canonical JSON passport and anchors its SHA-256 on-chain. Auditors, counterparties and judges can check that the file they hold is the one the owner committed to.
       </SectionHead>
 
-      <div className="mt-16 grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="mt-20 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Reveal>
-          <Holo className="h-full">
-          <article className="relative h-full overflow-hidden p-6 sm:p-8" aria-label="Policy passport">
+          <article className="panel relative h-full overflow-hidden p-6 sm:p-8" aria-label="Policy passport">
             <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full border border-pq/10" aria-hidden="true" />
             <div className="pointer-events-none absolute -right-10 -top-10 size-44 rounded-full border border-pq/15" aria-hidden="true" />
             <div className="flex items-center justify-between">
@@ -50,7 +49,7 @@ export function Passport() {
                     viewport={{ once: true }} transition={{ duration: 1.6, ease: [0.16, 1, 0.3, 1] }} />
                 </svg>
                 <div className="absolute inset-0 grid place-items-center text-center">
-                  <div><p className="pixel text-4xl">{POSTURE}</p><p className="label !text-[9px]">posture</p></div>
+                  <div><p className="pixel text-6xl">{POSTURE}</p><p className="label !text-[9px]">posture</p></div>
                 </div>
               </div>
               <ul className="grid gap-2">
@@ -75,7 +74,6 @@ export function Passport() {
             </dl>
             <p className="mt-6 text-xs leading-relaxed text-faint">Values as published in the recorded run’s passport. The demo vault used one key for both owner and guardian, and the passport reports quorum as false.</p>
           </article>
-          </Holo>
         </Reveal>
 
         <Reveal delay={0.08}>

@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { Icon } from "@/components/icon";
-import { CopyButton, ExtLink, Reveal, SectionHead } from "@/components/site/primitives";
+import { CopyButton, CountUp, ExtLink, Reveal, SectionHead } from "@/components/site/primitives";
 import {
   EXPLORER_CONTRACT, REPO_URL, RUN_DATE, VAULT_CONTRACT, WASM_BYTES, WASM_HASH, evidence, evidenceStats, short, txHref,
 } from "@/lib/evidence";
@@ -22,31 +22,46 @@ export function Proof() {
   ];
 
   return (
-    <section id="proof" className="relative mx-auto max-w-[1240px] px-5 py-28 sm:px-8 sm:py-36" aria-labelledby="proof-title">
-      <SectionHead id="proof-title" index="05" kicker="The proof" title={<>Don’t trust the page. <span className="text-muted">Read the <span className="serif text-fg">ledger</span>.</span></>}>
+    <section id="proof" className="relative mx-auto max-w-[1400px] px-5 py-28 sm:px-8 sm:py-40" aria-labelledby="proof-title">
+      <SectionHead id="proof-title" index="05" kicker="The proof" title="Don’t trust the page. Read the ledger.">
         Every claim on this site traces to a row in the repository’s evidence file, and every on-chain row to a transaction you can open.
       </SectionHead>
 
-      <div className="mt-16 grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <dl className="mt-20 grid grid-cols-2 border-y border-line lg:grid-cols-4">
+        {([
+          [evidenceStats.onChain, "On-chain receipts", ""],
+          [evidenceStats.total, "Recorded steps", ""],
+          [3, "ML-DSA levels", ""],
+          [WASM_BYTES, "Contract size", "B"],
+        ] as const).map(([v, l, unit], i) => (
+          <Reveal key={l} delay={i * 0.06}
+            className={`flex flex-col-reverse py-8 sm:px-6 ${i % 2 ? "border-l border-line pl-5" : ""} ${i === 2 ? "max-lg:border-t lg:border-l" : ""} ${i === 3 ? "max-lg:border-t" : ""} ${i === 0 ? "sm:pl-0" : ""}`}>
+            <dt className="font-label mt-4 text-[11px] uppercase tracking-[.14em] text-muted">{l}</dt>
+            <dd className="pixel text-[clamp(3.75rem,7.5vw,7rem)]">
+              <CountUp value={v} />{unit && <span className="font-label ml-2 text-sm text-muted">{unit}</span>}
+            </dd>
+          </Reveal>
+        ))}
+      </dl>
+
+      <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Reveal className="lg:col-span-4">
           <div className="panel flex h-full flex-col overflow-hidden">
-            <div className="stage stage-chrome m-2 rounded-[12px] p-5">
-              <div className="relative z-10 rounded-xl border border-white/15 bg-[#070a12]/75 p-4 backdrop-blur-md">
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2.5">
-                    <span className="grid size-9 place-items-center rounded-lg bg-gradient-to-b from-[#f6f8fa] to-[#c9d0d7] text-ink"><Icon name="logo" className="size-[18px]" /></span>
-                    <span><span className="block text-sm font-semibold text-white">quanta-vault</span><span className="mono text-[10px] tracking-widest text-white/60">SOROBAN CONTRACT</span></span>
-                  </span>
-                  <span className="mono flex items-center gap-1.5 rounded-full bg-pass/15 px-2 py-0.5 text-[10px] text-pass"><span className="size-1.5 rounded-full bg-pass" />DEPLOYED</span>
-                </div>
-                <div className="mt-4 flex items-start gap-2">
-                  <code className="mono flex-1 break-all text-[12px] leading-5 text-white/90">{VAULT_CONTRACT}</code>
-                  <CopyButton value={VAULT_CONTRACT} label="contract ID" />
-                </div>
+            <div className="border-b border-line p-6 sm:p-7">
+              <div className="flex items-center justify-between">
+                <span>
+                  <span className="h3 block text-2xl">quanta-vault</span>
+                  <span className="font-label text-[10px] uppercase tracking-[.14em] text-muted">Soroban contract</span>
+                </span>
+                <span className="mono flex items-center gap-1.5 text-[10px] tracking-widest text-pass"><span className="size-1.5 rounded-full bg-pass" />DEPLOYED</span>
+              </div>
+              <div className="mt-5 flex items-start gap-2">
+                <code className="mono flex-1 break-all text-[12px] leading-5 text-fg/90">{VAULT_CONTRACT}</code>
+                <CopyButton value={VAULT_CONTRACT} label="contract ID" />
               </div>
             </div>
             <div className="flex flex-1 flex-col px-6 pb-6 pt-3 sm:px-7">
-            <ExtLink href={EXPLORER_CONTRACT + VAULT_CONTRACT} className="mt-3 w-fit text-sm">Open on Stellar Expert</ExtLink>
+            <ExtLink href={EXPLORER_CONTRACT + VAULT_CONTRACT} className="mt-6 w-fit text-sm">Open on Stellar Expert</ExtLink>
 
             <dl className="mt-8 grid gap-4 border-t border-line pt-6 text-sm">
               <div className="flex justify-between gap-4"><dt className="text-muted">WASM hash</dt><dd className="mono text-fg" title={WASM_HASH}>{short(WASM_HASH, 8, 6)}</dd></div>
@@ -55,10 +70,10 @@ export function Proof() {
               <div className="flex justify-between gap-4"><dt className="text-muted">Network</dt><dd className="mono text-fg">Testnet · Protocol 30</dd></div>
             </dl>
 
-            <div className="mt-8 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-line bg-line">
+            <div className="mt-8 grid grid-cols-3 gap-px overflow-hidden border border-line bg-line">
               {[[evidenceStats.onChain, "on-chain"], [evidenceStats.pass, "passed"], [evidenceStats.trap, "refused"]].map(([n, l]) => (
                 <div key={String(l)} className="bg-ink-2 px-3 py-4 text-center">
-                  <p className="pixel text-2xl text-glow">{n}</p><p className="mt-1 text-[11px] text-muted">{l}</p>
+                  <p className="pixel text-4xl">{n}</p><p className="mt-1 text-[11px] text-muted">{l}</p>
                 </div>
               ))}
             </div>
@@ -72,7 +87,7 @@ export function Proof() {
         </Reveal>
 
         <Reveal className="lg:col-span-8" delay={0.08}>
-          <div className="panel overflow-hidden shadow-[0_40px_100px_-40px_rgba(0,0,0,.9)]">
+          <div className="panel overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
               <div role="tablist" aria-label="Filter receipts" className="flex gap-1 rounded-xl border border-line bg-ink-2 p-1">
                 {tabs.map(([k, l, n]) => (

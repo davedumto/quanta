@@ -2,7 +2,7 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import type { ReactNode, PointerEvent, ElementType } from "react";
+import type { ReactNode, ElementType } from "react";
 import { Icon } from "@/components/icon";
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -15,8 +15,8 @@ export function Reveal({ children, delay = 0, y = 24, className, as = "div" }: {
   return (
     <Tag
       className={className}
-      initial={reduce ? false : { opacity: 0, y, filter: "blur(6px)" }}
-      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+      initial={reduce ? false : { opacity: 0, y }}
+      whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "0px 0px -12% 0px" }}
       transition={{ duration: 0.9, delay, ease }}
     >
@@ -25,20 +25,22 @@ export function Reveal({ children, delay = 0, y = 24, className, as = "div" }: {
   );
 }
 
+/**
+ * Section opener: a hairline rule, a small eyebrow with the section number on
+ * the right, then a poster-scale heading with the lede beside it.
+ */
 export function SectionHead({ index, kicker, title, children, id }: {
   index: string; kicker: string; title: ReactNode; children?: ReactNode; id: string;
 }) {
   return (
-    <div className="relative grid gap-8 lg:grid-cols-12 lg:gap-10">
-      <div className="lg:col-span-8">
-        <Reveal className="flex items-center gap-4">
-          <Kicker index={index}>{kicker}</Kicker>
-          <span className="h-px flex-1 bg-gradient-to-r from-pq/40 via-line-2 to-transparent" aria-hidden="true" />
-        </Reveal>
-        <Reveal delay={0.05}><h2 id={id} className="h2 mt-7 text-[clamp(2.2rem,5.2vw,4.4rem)]">{title}</h2></Reveal>
-      </div>
-      <div className="flex flex-col justify-end gap-6 lg:col-span-4">
-        {children && <Reveal delay={0.12}><div className="lede border-l border-pq/30 pl-5 text-[1.0625rem]">{children}</div></Reveal>}
+    <div className="border-t border-line-2 pt-6">
+      <Reveal className="flex items-center justify-between gap-6">
+        <Kicker>{kicker}</Kicker>
+        <span className="font-label text-[11px] tracking-[.16em] text-faint">{index} / 06</span>
+      </Reveal>
+      <div className="mt-12 grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-10">
+        <Reveal className="lg:col-span-8"><h2 id={id} className="h2 text-[clamp(3rem,8vw,7.5rem)]">{title}</h2></Reveal>
+        {children && <Reveal className="lg:col-span-4" delay={0.1}><div className="lede text-[1.0625rem]">{children}</div></Reveal>}
       </div>
     </div>
   );
@@ -72,16 +74,9 @@ export function ExtLink({ href, children, className = "" }: { href: string; chil
   );
 }
 
-/** Monad-style bracketed mono kicker: { 01 · THE THREAT } */
-export function Kicker({ children, index, className = "" }: { children: string; index?: string; className?: string }) {
-  return (
-    <p className={`font-label inline-flex shrink-0 items-center gap-2 text-[11px] uppercase tracking-[.16em] text-pq ${className}`}>
-      <span className="text-pq/60">{"{"}</span>
-      {index && <><span className="text-fg/70">{index}</span><span className="text-pq/50">·</span></>}
-      <span>{children}</span>
-      <span className="text-pq/60">{"}"}</span>
-    </p>
-  );
+/** Small mono line with an accent dot. */
+export function Kicker({ children, className = "" }: { children: string; className?: string }) {
+  return <p className={`eyebrow ${className}`}>{children}</p>;
 }
 
 /** Number that counts up once when visible. */
@@ -108,30 +103,4 @@ export function CountUp({ value, className = "" }: { value: number; className?: 
     return () => { io.disconnect(); cancelAnimationFrame(raf); };
   }, [value]);
   return <span ref={ref} className={`tnum ${className}`}><span className="sr-only">{value.toLocaleString("en")}</span><span aria-hidden="true">{n.toLocaleString("en")}</span></span>;
-}
-
-/** Holographic card: tilts toward the pointer with a moving iridescent sheen. */
-export function Holo({ children, className = "" }: { children: ReactNode; className?: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  function move(e: PointerEvent<HTMLDivElement>) {
-    const el = ref.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const r = el.getBoundingClientRect();
-    const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
-    el.style.setProperty("--px", `${px * 100}%`);
-    el.style.setProperty("--py", `${py * 100}%`);
-    el.style.setProperty("--rx", `${(0.5 - py) * 9}deg`);
-    el.style.setProperty("--ry", `${(px - 0.5) * 11}deg`);
-  }
-  function leave() {
-    const el = ref.current;
-    if (!el) return;
-    el.style.setProperty("--rx", "0deg");
-    el.style.setProperty("--ry", "0deg");
-  }
-  return (
-    <div className="[perspective:1200px]">
-      <div ref={ref} onPointerMove={move} onPointerLeave={leave} className={`holo ${className}`}>{children}</div>
-    </div>
-  );
 }

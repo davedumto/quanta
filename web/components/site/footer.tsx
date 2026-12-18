@@ -5,6 +5,7 @@ import {
 } from "motion/react";
 import { useRef, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/icon";
+import { Lattice } from "@/components/site/lattice";
 import { REPO_URL } from "@/lib/evidence";
 import { EVIDENCE_SOURCE_URL } from "@/lib/rehearsal";
 
@@ -30,7 +31,7 @@ function MarqueeRun() {
       {MARQUEE.map((item, i) => (
         <span key={item} className="flex items-center gap-12">
           <span>{item}</span>
-          <span className={i % 2 ? "text-cl/70" : "text-pq/70"} aria-hidden="true">✦</span>
+          <span className="text-pq/70" aria-hidden="true">●</span>
         </span>
       ))}
     </div>
@@ -108,10 +109,12 @@ export function Footer() {
       className="relative w-full sm:h-[100svh]"
       style={{ clipPath: "polygon(0% 0, 100% 0%, 100% 100%, 0 100%)" }}
     >
-      <footer className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-hidden text-fg sm:fixed sm:bottom-0 sm:left-0 sm:h-[100svh]">
-        {/* No fill of its own: the site's Chrome Arcs background returns here at full strength,
-            bookending the hero. A dark halo keeps the headline and links readable over it. */}
-        <div className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_60%_45%_at_50%_45%,rgb(5_7_10/.7),transparent_75%)] max-sm:bg-[radial-gradient(ellipse_95%_50%_at_50%_45%,rgb(5_7_10/.75),transparent_80%)]" aria-hidden="true" />
+      <footer className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-hidden bg-ink text-fg sm:fixed sm:bottom-0 sm:left-0 sm:h-[100svh]">
+        {/* The hero's lattice returns, faint, to bookend the page. */}
+        <div className="pointer-events-none absolute inset-0 z-0 opacity-60" aria-hidden="true">
+          <Lattice className="size-full" intensity={0.55} />
+        </div>
+        <div className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_55%_40%_at_50%_48%,var(--ink)_20%,transparent_75%)]" aria-hidden="true" />
 
         <motion.p
           style={still ? undefined : { y: giantY, scale: giantScale, opacity: giantOpacity }}
@@ -131,9 +134,9 @@ export function Footer() {
         <div className="relative z-10 mx-auto mt-36 flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-6 sm:mt-20">
           <motion.h2
             style={still ? undefined : { y: headY, opacity: headOpacity }}
-            className="display footer-text-glow mb-12 text-center text-[clamp(2.6rem,8vw,6.5rem)]"
+            className="display mb-12 text-center text-[clamp(3.5rem,10vw,9rem)]"
           >
-            Ready before <span className="serif">Q-Day</span>?
+            Ready before Q-Day?
           </motion.h2>
 
           <motion.nav

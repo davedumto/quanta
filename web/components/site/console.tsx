@@ -88,13 +88,13 @@ export function Console() {
   }, [run, form]);
 
   return (
-    <section id="console" className="relative mx-auto max-w-[1240px] px-5 py-28 sm:px-8 sm:py-36" aria-labelledby="console-title">
-      <SectionHead id="console-title" index="03" kicker="The console" title={<>Cross the deadline <span className="serif grad-pq">yourself.</span></>}>
+    <section id="console" className="relative mx-auto max-w-[1400px] px-5 py-28 sm:px-8 sm:py-40" aria-labelledby="console-title">
+      <SectionHead id="console-title" index="03" kicker="The console" title="Cross the deadline yourself.">
         Compose a spend, choose which keys sign it and step the clock across the deadline. The console applies the contract’s <code className="mono text-[.95em] text-fg">spend()</code> rules in the order the contract checks them, and links the Testnet transaction for each recorded path.
       </SectionHead>
 
-      <Reveal className="mt-14">
-        <div className="panel grid grid-cols-1 overflow-hidden shadow-[0_40px_100px_-40px_rgba(0,0,0,.9)] lg:grid-cols-[1.05fr_1fr]">
+      <Reveal className="mt-20">
+        <div className="panel grid grid-cols-1 overflow-hidden lg:grid-cols-[1.05fr_1fr]">
           {/* ── Compose ── */}
           <form onSubmit={execute} className="min-w-0 border-line p-6 sm:p-8 lg:border-r" aria-label="Compose a simulated spend">
             <div className="flex flex-wrap items-center gap-2">
@@ -184,7 +184,7 @@ export function Console() {
           </form>
 
           {/* ── Trace ── */}
-          <div className="relative flex min-h-[560px] min-w-0 flex-col bg-ink-2/95 p-6 sm:p-8">
+          <div className="relative flex min-h-[560px] min-w-0 flex-col bg-ink p-6 sm:p-8">
             <div className="flex items-center justify-between">
               <span className="label">Execution trace</span>
               <span className="mono text-[11px] text-faint">simulated · no network</span>
