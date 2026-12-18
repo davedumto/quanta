@@ -108,9 +108,10 @@ export function Footer() {
       className="relative w-full sm:h-[100svh]"
       style={{ clipPath: "polygon(0% 0, 100% 0%, 100% 100%, 0 100%)" }}
     >
-      <footer className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-hidden bg-ink text-fg sm:fixed sm:bottom-0 sm:left-0 sm:h-[100svh]">
-        <div className="footer-aurora pointer-events-none absolute left-1/2 top-1/2 z-0 h-[60vh] w-[80vw] rounded-[50%] blur-[80px]" aria-hidden="true" />
-        <div className="footer-grid pointer-events-none absolute inset-0 z-0" aria-hidden="true" />
+      <footer className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-hidden text-fg sm:fixed sm:bottom-0 sm:left-0 sm:h-[100svh]">
+        {/* No fill of its own: the site's Chrome Arcs background returns here at full strength,
+            bookending the hero. A dark halo keeps the headline and links readable over it. */}
+        <div className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_60%_45%_at_50%_45%,rgb(5_7_10/.7),transparent_75%)] max-sm:bg-[radial-gradient(ellipse_95%_50%_at_50%_45%,rgb(5_7_10/.75),transparent_80%)]" aria-hidden="true" />
 
         <motion.p
           style={still ? undefined : { y: giantY, scale: giantScale, opacity: giantOpacity }}

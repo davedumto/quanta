@@ -5,17 +5,23 @@ import { ChromeArcs } from "@/components/ui/chrome-arcs";
 
 /**
  * Site-wide background: Chrome Arcs fixed behind every section.
- * Full strength behind the hero; as the hero scrolls away a dark scrim fades in,
+ * Full strength behind the hero and the footer; in between a dark scrim fades in,
  * so the arcs settle into a faint texture behind the reading sections.
  * The shader runs calmer than its defaults so the streaks never flash past text.
  * Decorative only, so it is hidden from assistive tech.
  */
 export function SiteBackground() {
   const { scrollY } = useScroll();
-  // 0 at the top, 0.92 once roughly one viewport (the hero) has scrolled by.
+  // 0 at the top, 0.92 once the hero has scrolled by, and back to 0 as the footer
+  // (the last viewport of the page) comes into view: the arcs bookend the page.
   const dim = useTransform(scrollY, (y) => {
-    const vh = typeof window === "undefined" ? 900 : window.innerHeight;
-    return Math.min(Math.max((y - vh * 0.25) / (vh * 0.75), 0), 1) * 0.92;
+    if (typeof window === "undefined") return 0;
+    const vh = window.innerHeight;
+    const end = document.documentElement.scrollHeight - vh;
+    const clamp = (v: number) => Math.min(Math.max(v, 0), 1);
+    const leaveHero = clamp((y - vh * 0.25) / (vh * 0.75));
+    const reachFooter = clamp((end - y) / (vh * 0.8));
+    return Math.min(leaveHero, reachFooter) * 0.92;
   });
 
   return (
