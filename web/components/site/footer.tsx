@@ -5,8 +5,7 @@ import {
 } from "motion/react";
 import { useRef, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/icon";
-import { REPO_URL } from "@/lib/evidence";
-import { EVIDENCE_SOURCE_URL } from "@/lib/rehearsal";
+import { EVIDENCE_URL, REPO_URL } from "@/lib/evidence";
 
 /**
  * Cinematic curtain footer, ported from StellarCade's `CinematicFooter`
@@ -74,16 +73,11 @@ function Magnetic({ href, external, className = "", children }: {
 }
 
 const big: { href: string; label: string; icon: IconName; external?: boolean }[] = [
-  { href: "#console", label: "Open the console", icon: "arrow" },
+  { href: "#vault", label: "Try the vault", icon: "arrow" },
   { href: REPO_URL, label: "Read the contract", icon: "github", external: true },
 ];
 const small: { href: string; label: string; external?: boolean }[] = [
-  { href: "#threat", label: "Threat" },
-  { href: "#policy", label: "Policy" },
-  { href: "#lifecycle", label: "Lifecycle" },
-  { href: "#proof", label: "Proof" },
-  { href: "#passport", label: "Passport" },
-  { href: EVIDENCE_SOURCE_URL, label: "Evidence file", external: true },
+  { href: EVIDENCE_URL, label: "Evidence file", external: true },
   { href: "https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail", label: "Full Orbit", external: true },
 ];
 
@@ -165,14 +159,6 @@ export function Footer() {
           <p className="order-2 max-w-md text-center text-[10px] font-semibold uppercase leading-relaxed tracking-widest text-faint md:order-1 md:text-left md:text-xs">
             © 2026 QuantaVault · Stellar Testnet. Read-only explainer: no wallet, no transactions.
           </p>
-          <div className="footer-pill order-1 flex cursor-default items-center gap-2 rounded-full px-6 py-3 md:order-2">
-            {["Post-quantum", "Two-person", "On-chain"].map((t, i) => (
-              <span key={t} className="flex items-center gap-2">
-                {i > 0 && <span className="text-muted/40" aria-hidden="true">·</span>}
-                <span className="text-[10px] font-bold uppercase tracking-widest text-muted md:text-xs">{t}</span>
-              </span>
-            ))}
-          </div>
           <a href="#top" aria-label="Back to top"
             className="footer-pill group order-3 flex size-12 items-center justify-center rounded-full text-muted hover:text-fg">
             <svg className="size-5 transition-transform duration-300 group-hover:-translate-y-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
