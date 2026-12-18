@@ -1,9 +1,10 @@
 @import "tailwindcss";
 
 /* ── Tokens ─────────────────────────────────────────────────────────────────
-   One accent. Ice (--pq) marks what is post-quantum: ML-DSA, Strict mode, the
-   deadline. Classical Ed25519 (--cl) is a warm grey: the thing being retired.
-   Green and red appear only as pass/trap status.
+   The background is black and white, so colour only ever carries meaning:
+   amber (--cl) = classical Ed25519, the key being retired; ice (--pq) =
+   post-quantum ML-DSA, Strict mode and the deadline. Green and red appear only
+   as pass/trap status.
    Contrast for every text token against --ink is checked in tests/presentation.test.ts. */
 :root {
   --ink: #05070a;
@@ -13,7 +14,7 @@
   --muted: #8d98a5;
   --faint: #7a8592;
   --pq: #a9d6ff;
-  --cl: #bdb7ad;
+  --cl: #ffa25c;
   --pass: #6ef0a8;
   --trap: #ff6b7a;
   --focus: #a9d6ff;
@@ -95,7 +96,7 @@ body {
 .panel {
   position: relative;
   background: #000;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-2);
   border-radius: 4px;
 }
 

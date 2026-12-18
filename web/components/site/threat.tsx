@@ -3,6 +3,7 @@
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import type { MotionValue } from "motion/react";
 import { useRef } from "react";
+import { HexWall } from "@/components/site/hexwall";
 import { Reveal, SectionHead } from "@/components/site/primitives";
 
 const STATEMENT =
@@ -64,11 +65,19 @@ export function Threat() {
         Treasury keys tend to outlast the security assumptions behind them. Quantum-safe signatures are already standardised as FIPS 204, and Protocol 30 brings ML-DSA verification to Soroban through CAP-0087. What’s missing is a safe way for a treasury to switch.
       </SectionHead>
 
-      <div className="mt-28 sm:mt-40">
-        <Statement />
+      {/* Full-bleed band: public-key hex as it sits on the ledger, with a scan beam reading it. */}
+      <div className="relative left-1/2 mt-24 w-screen -translate-x-1/2 overflow-hidden border-y border-line bg-black sm:mt-32">
+        <HexWall className="absolute inset-0 h-full w-full [mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,#000_0%,rgb(0_0_0/.7)_38%,transparent_70%)]" aria-hidden="true" />
+        <div className="relative mx-auto max-w-[1400px] px-5 py-24 sm:px-8 sm:py-32">
+          <p className="font-label mb-10 flex items-center gap-2 text-[11px] uppercase tracking-[.2em] text-cl">
+            <span className="size-1.5 animate-pulse rounded-full bg-cl" aria-hidden="true" /> Harvest now · forge later
+          </p>
+          <Statement />
+        </div>
       </div>
 
-      <ol className="mt-24 border-t border-line sm:mt-32">
+      <ol className="mt-20 border-t border-line sm:mt-24">
         {threats.map((t, i) => (
           <Reveal as="li" key={t.n} delay={i * 0.05} className="grid gap-4 border-b border-line py-10 lg:grid-cols-12 lg:gap-10">
             <span className="font-label text-xs text-faint lg:col-span-1 lg:pt-2">{t.n}</span>

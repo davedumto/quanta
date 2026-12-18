@@ -18,7 +18,7 @@ const POSTURE = 80;
 
 export function Passport() {
   const reduce = useReducedMotion();
-  const r = 52, c = 2 * Math.PI * r;
+  const r = 54, c = 2 * Math.PI * r;
 
   return (
     <section id="passport" className="relative mx-auto max-w-[1400px] px-5 py-28 sm:px-8 sm:py-40" aria-labelledby="passport-title">
@@ -40,16 +40,16 @@ export function Passport() {
             </div>
 
             <div className="mt-8 grid items-center gap-8 sm:grid-cols-[auto_1fr]">
-              <div className="relative mx-auto size-[136px]">
+              <div className="relative mx-auto size-[200px]">
                 <svg viewBox="0 0 120 120" className="size-full -rotate-90" role="img" aria-label={`Posture score ${POSTURE} out of 100`}>
-                  <circle cx="60" cy="60" r={r} fill="none" stroke="var(--line)" strokeWidth="6" />
+                  <circle cx="60" cy="60" r={r} fill="none" stroke="var(--line)" strokeWidth="5" />
                   <motion.circle cx="60" cy="60" r={r} fill="none" stroke="var(--pq)" strokeWidth="6" strokeLinecap="round"
                     strokeDasharray={c} initial={reduce ? false : { strokeDashoffset: c }} whileInView={{ strokeDashoffset: c * (1 - POSTURE / 100) }}
                     style={reduce ? { strokeDashoffset: c * (1 - POSTURE / 100) } : undefined}
                     viewport={{ once: true }} transition={{ duration: 1.6, ease: [0.16, 1, 0.3, 1] }} />
                 </svg>
                 <div className="absolute inset-0 grid place-items-center text-center">
-                  <div><p className="pixel text-6xl">{POSTURE}</p><p className="label !text-[9px]">posture</p></div>
+                  <div><p className="pixel text-[5.5rem]">{POSTURE}</p><p className="label !text-[9px]">posture</p></div>
                 </div>
               </div>
               <ul className="grid gap-2">
