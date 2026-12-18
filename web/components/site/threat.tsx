@@ -36,7 +36,7 @@ export function Threat() {
   const reduce = useReducedMotion();
   return (
     <section id="threat" className="relative mx-auto max-w-[1240px] px-5 py-28 sm:px-8 sm:py-36" aria-labelledby="threat-title">
-      <SectionHead id="threat-title" index="01" kicker="The threat" title={<>Every signature on Stellar has a <span className="text-cl">shelf life</span>.</>}>
+      <SectionHead id="threat-title" index="01" kicker="The threat" title={<>Every signature on Stellar has a <span className="serif text-cl">shelf life</span>.</>}>
         Treasury keys tend to outlast the security assumptions behind them. Quantum-safe signatures are already standardised as FIPS 204, and Protocol 30 brings ML-DSA verification to Soroban through CAP-0087. What’s missing is a safe way for a treasury to switch.
       </SectionHead>
 
@@ -105,7 +105,7 @@ export function Threat() {
                               style={reduce ? { width: `${Math.max(0.6, (v / MAX) * 100)}%` } : undefined}
                             />
                           </div>
-                          <span className="pixel w-16 text-right text-xs text-muted tnum"><span className="sr-only">{name}: </span>{v.toLocaleString("en")} B</span>
+                          <span className="mono w-16 text-right text-xs text-muted tnum"><span className="sr-only">{name}: </span>{v.toLocaleString("en")} B</span>
                         </div>
                       ))}
                     </td>

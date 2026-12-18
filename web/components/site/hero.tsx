@@ -65,7 +65,7 @@ export function Hero() {
           <motion.div {...enter(0.05)}><Kicker>Post-quantum custody on Stellar</Kicker></motion.div>
 
           <motion.h1 id="hero-title" {...enter(0.15)} className="display text-glow mt-7 text-[clamp(2.9rem,7.4vw,6rem)]">
-            Treasuries outlive<br />their <span className="glitch text-cl" data-text="keys">keys</span><span className="text-pq">.</span>
+            Treasuries outlive<br />their <span className="serif glitch text-cl" data-text="keys">keys</span><span className="text-pq">.</span>
           </motion.h1>
 
           <motion.p {...enter(0.3)} className="lede mt-7 max-w-[40rem] text-[1.0625rem] sm:text-[1.15rem]">
@@ -86,8 +86,8 @@ export function Hero() {
         {stats.map((s, i) => (
           <div key={s.label} className={`flex flex-col-reverse px-6 py-7 sm:px-8 ${i % 2 ? "border-l border-line" : ""} ${i === 2 ? "max-lg:border-t lg:border-l" : ""} ${i === 3 ? "max-lg:border-t" : ""}`}>
             <dt className="mono mt-3 text-[11px] uppercase tracking-[.18em] text-muted">{s.label}</dt>
-            <dd className="text-4xl font-semibold tracking-tight sm:text-5xl">
-              <CountUp value={s.value} />{s.unit && <span className="ml-1 text-xl text-muted">{s.unit}</span>}
+            <dd className="pixel text-glow text-5xl text-fg sm:text-6xl">
+              <CountUp value={s.value} />{s.unit && <span className="font-label ml-2 text-sm text-muted">{s.unit}</span>}
             </dd>
           </div>
         ))}

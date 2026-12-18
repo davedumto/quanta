@@ -14,7 +14,7 @@ export function Footer() {
         <div className="absolute inset-x-0 bottom-0 -z-10 h-24 bg-gradient-to-b from-transparent to-ink" aria-hidden="true" />
         <div className="mx-auto flex max-w-3xl flex-col items-center px-5 pb-64 pt-28 text-center sm:pb-80">
           <Kicker>Ready before Q-Day</Kicker>
-          <h2 id="cta-title" className="display text-glow mt-6 text-[clamp(2.4rem,6vw,4.75rem)]">Move the treasury<br /><span className="grad-plasma">before it has to move.</span></h2>
+          <h2 id="cta-title" className="display text-glow mt-6 text-[clamp(2.4rem,6vw,4.75rem)]">Move the treasury<br /><span className="grad-plasma">before it has to <span className="serif">move</span>.</span></h2>
           <div className="mt-9 flex flex-wrap justify-center gap-3">
             <a href="#console" className="btn btn-glow">Open the console <Icon name="arrow" /></a>
             <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="btn btn-ghost backdrop-blur-md"><Icon name="github" /> Read the contract<span className="sr-only"> (opens in a new tab)</span></a>

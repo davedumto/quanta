@@ -23,7 +23,7 @@ export function Proof() {
 
   return (
     <section id="proof" className="relative mx-auto max-w-[1240px] px-5 py-28 sm:px-8 sm:py-36" aria-labelledby="proof-title">
-      <SectionHead id="proof-title" index="05" kicker="The proof" title={<>Don’t trust the page. <span className="text-muted">Read the ledger.</span></>}>
+      <SectionHead id="proof-title" index="05" kicker="The proof" title={<>Don’t trust the page. <span className="text-muted">Read the <span className="serif text-fg">ledger</span>.</span></>}>
         Every claim on this site traces to a row in the repository’s evidence file, and every on-chain row to a transaction you can open.
       </SectionHead>
 
@@ -101,7 +101,7 @@ export function Proof() {
                     {rows.map((r) => (
                       <motion.tr key={r.step} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
                         className="group border-t border-line transition-colors hover:bg-gradient-to-r hover:from-pq/[.06] hover:to-transparent">
-                        <td className="px-5 py-3.5 align-top"><span className="pixel text-xs text-muted">{r.step}</span></td>
+                        <td className="px-5 py-3.5 align-top"><span className="mono text-xs text-muted">{r.step}</span></td>
                         <td className="px-3 py-3.5">
                           <p className="text-fg">{r.claim}</p>
                           <p className="mt-0.5 text-xs text-faint">{r.group}<span className="sm:hidden"> · {r.outcome}</span></p>

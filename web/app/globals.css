@@ -36,7 +36,7 @@
   --color-line-2: var(--line-2);
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", monospace;
-  --font-pixel: var(--font-geist-pixel-square), var(--font-geist-mono), monospace;
+  --font-pixel: var(--font-dots), var(--font-geist-mono), monospace;
 }
 
 /* ── Base ─────────────────────────────────────────────────────────────────── */
@@ -65,15 +65,23 @@ body {
   border-radius: 4px;
 }
 
-.pixel { font-family: var(--font-geist-pixel-square), var(--font-geist-mono), monospace; letter-spacing: 0; }
+/* Dot-matrix numerals: the same dots as the particle field. Large sizes only. */
+.pixel { font-family: var(--font-dots), var(--font-geist-mono), monospace; font-weight: 800; letter-spacing: .02em; }
+/* One italic serif word per headline: the human beat inside the machine type. */
+.serif {
+  font-family: var(--font-serif), Georgia, serif; font-style: italic; font-weight: 400;
+  letter-spacing: -0.01em; font-size: 1.1em; line-height: 0; padding-right: .08em; margin-right: -.13em;
+}
+.font-label { font-family: var(--font-label), var(--font-mono); font-stretch: 100%; }
 .mono { font-family: var(--font-mono); font-feature-settings: "zero", "ss02"; }
 .tnum { font-variant-numeric: tabular-nums; }
 
 /* Small uppercase instrument label */
 .label {
-  font-family: var(--font-mono);
+  font-family: var(--font-label), var(--font-mono);
+  font-stretch: 100%;
   font-size: 0.6875rem;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -185,15 +193,19 @@ body {
 
 /* ── Type ─────────────────────────────────────────────────────────────────── */
 .display {
-  font-weight: 600;
-  letter-spacing: -0.045em;
-  line-height: .94;
+  font-family: var(--font-display), var(--font-sans);
+  font-stretch: 118%;
+  font-weight: 780;
+  letter-spacing: -0.035em;
+  line-height: .95;
   text-wrap: balance;
 }
 .h2 {
-  font-weight: 580;
-  letter-spacing: -0.035em;
-  line-height: 1.02;
+  font-family: var(--font-display), var(--font-sans);
+  font-stretch: 112%;
+  font-weight: 720;
+  letter-spacing: -0.03em;
+  line-height: 1;
   text-wrap: balance;
 }
 .lede { color: var(--muted); line-height: 1.6; text-wrap: pretty; }
@@ -238,6 +250,7 @@ details > summary::-webkit-details-marker { display: none; }
 
 /* Footer outline wordmark */
 .wordmark {
+  font-family: var(--font-display), var(--font-sans); font-stretch: 125%;
   font-weight: 700; letter-spacing: -0.06em; line-height: .8;
   color: transparent; -webkit-text-stroke: 1px rgb(233 237 241 / .14);
   user-select: none;

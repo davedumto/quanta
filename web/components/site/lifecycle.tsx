@@ -28,7 +28,7 @@ export function Lifecycle() {
 
   return (
     <section id="lifecycle" className="relative mx-auto max-w-[1240px] px-5 py-28 sm:px-8 sm:py-36" aria-labelledby="lifecycle-title">
-      <SectionHead id="lifecycle-title" index="04" kicker="The lifecycle" title={<>One vault, start to finish. <span className="text-muted">All on Testnet.</span></>}>
+      <SectionHead id="lifecycle-title" index="04" kicker="The lifecycle" title={<>One vault, start to finish. <span className="text-muted">All on <span className="serif text-pq">Testnet</span>.</span></>}>
         The full migration ran end to end on 14 December 2026. Every step below links to its transaction on Stellar Expert. Expected traps are shown too: a policy is only as good as what it refuses.
       </SectionHead>
 
@@ -43,7 +43,7 @@ export function Lifecycle() {
             <Reveal as="li" key={c.title} y={16} className="relative lg:grid lg:grid-cols-2 lg:gap-20">
               <span className="absolute -left-12 top-7 grid size-[35px] place-items-center rounded-full border bg-ink lg:left-1/2 lg:-translate-x-1/2"
                 style={{ borderColor: glow, boxShadow: `0 0 0 5px var(--ink), 0 0 26px -2px ${glow}`, color: glow }}>
-                <span className="pixel text-[12px]">{String(i + 1).padStart(2, "0")}</span>
+                <span className="mono text-[12px] font-semibold">{String(i + 1).padStart(2, "0")}</span>
               </span>
               <span className={`absolute top-[45px] hidden h-px w-14 lg:block ${right ? "left-[calc(50%+18px)]" : "right-[calc(50%+18px)]"}`}
                 style={{ background: `linear-gradient(${right ? "90deg" : "270deg"}, ${glow}, transparent)` }} aria-hidden="true" />

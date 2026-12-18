@@ -79,7 +79,7 @@ export function Policy() {
 
   return (
     <section id="policy" className="relative mx-auto max-w-[1240px] px-5 py-28 sm:px-8 sm:py-36" aria-labelledby="policy-title">
-      <SectionHead id="policy-title" index="02" kicker="The policy" title={<>Two modes. Two tiers. <span className="text-muted">One deadline between them.</span></>}>
+      <SectionHead id="policy-title" index="02" kicker="The policy" title={<>Two modes. Two tiers. <span className="text-muted">One <span className="serif text-fg">deadline</span> between them.</span></>}>
         The contract derives its mode from the ledger clock on every call; it never stores a flag you could flip. Before the deadline the vault runs in <b className="font-medium text-cl">Grace</b>. After it, <b className="font-medium text-pq">Strict</b>.
       </SectionHead>
 

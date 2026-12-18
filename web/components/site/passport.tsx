@@ -22,7 +22,7 @@ export function Passport() {
 
   return (
     <section id="passport" className="relative mx-auto max-w-[1240px] px-5 py-28 sm:px-8 sm:py-36" aria-labelledby="passport-title">
-      <SectionHead id="passport-title" index="06" kicker="The passport" title={<>A posture you can <span className="grad-pq">verify</span>, not just read.</>}>
+      <SectionHead id="passport-title" index="06" kicker="The passport" title={<>A posture you can <span className="serif grad-pq">verify</span>, not just read.</>}>
         The vault publishes a canonical JSON passport and anchors its SHA-256 on-chain. Auditors, counterparties and judges can check that the file they hold is the one the owner committed to.
       </SectionHead>
 

@@ -89,7 +89,7 @@ export function Console() {
 
   return (
     <section id="console" className="relative mx-auto max-w-[1240px] px-5 py-28 sm:px-8 sm:py-36" aria-labelledby="console-title">
-      <SectionHead id="console-title" index="03" kicker="The console" title={<>Cross the deadline <span className="grad-pq">yourself.</span></>}>
+      <SectionHead id="console-title" index="03" kicker="The console" title={<>Cross the deadline <span className="serif grad-pq">yourself.</span></>}>
         Compose a spend, choose which keys sign it and step the clock across the deadline. The console applies the contract’s <code className="mono text-[.95em] text-fg">spend()</code> rules in the order the contract checks them, and links the Testnet transaction for each recorded path.
       </SectionHead>
 

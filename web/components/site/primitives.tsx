@@ -29,10 +29,20 @@ export function SectionHead({ index, kicker, title, children, id }: {
   index: string; kicker: string; title: ReactNode; children?: ReactNode; id: string;
 }) {
   return (
-    <div className="mx-auto max-w-3xl text-center">
-      <Reveal><Kicker index={index}>{kicker}</Kicker></Reveal>
-      <Reveal delay={0.05}><h2 id={id} className="h2 mt-6 text-[clamp(2.2rem,5vw,4.2rem)]">{title}</h2></Reveal>
-      {children && <Reveal delay={0.12}><div className="lede mx-auto mt-6 max-w-2xl text-[1.0625rem]">{children}</div></Reveal>}
+    <div className="relative grid gap-8 lg:grid-cols-12 lg:gap-10">
+      <div className="lg:col-span-8">
+        <Reveal className="flex items-center gap-4">
+          <Kicker index={index}>{kicker}</Kicker>
+          <span className="h-px flex-1 bg-gradient-to-r from-pq/40 via-line-2 to-transparent" aria-hidden="true" />
+        </Reveal>
+        <Reveal delay={0.05}><h2 id={id} className="h2 mt-7 text-[clamp(2.2rem,5.2vw,4.4rem)]">{title}</h2></Reveal>
+      </div>
+      <div className="flex flex-col justify-between gap-6 lg:col-span-4">
+        <Reveal className="hidden lg:block" y={8}>
+          <p className="pixel text-glow select-none text-right text-[clamp(5rem,9vw,8.5rem)] leading-[.8] text-pq/25" aria-hidden="true">{index}</p>
+        </Reveal>
+        {children && <Reveal delay={0.12}><div className="lede border-l border-pq/30 pl-5 text-[1.0625rem]">{children}</div></Reveal>}
+      </div>
     </div>
   );
 }
@@ -109,7 +119,7 @@ export function Scramble({ text, className = "", speed = 28 }: { text: string; c
 /** Monad-style bracketed mono kicker: { 01 · THE THREAT } */
 export function Kicker({ children, index, className = "" }: { children: string; index?: string; className?: string }) {
   return (
-    <p className={`mono inline-flex items-center gap-2 text-[11px] uppercase tracking-[.2em] text-pq ${className}`}>
+    <p className={`font-label inline-flex shrink-0 items-center gap-2 text-[11px] uppercase tracking-[.16em] text-pq ${className}`}>
       <span className="text-pq/60">{"{"}</span>
       {index && <><span className="text-fg/70">{index}</span><span className="text-pq/50">·</span></>}
       <Scramble text={children} />

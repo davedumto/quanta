@@ -84,7 +84,7 @@ export function Nav() {
             {links.map((l, i) => (
               <li key={l.href}>
                 <a href={l.href} onClick={() => setOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3.5 text-lg hover:bg-white/5">
-                  {l.label}<span className="pixel text-xs text-faint">0{i + 1}</span>
+                  {l.label}<span className="mono text-[10px] text-faint">0{i + 1}</span>
                 </a>
               </li>
             ))}
