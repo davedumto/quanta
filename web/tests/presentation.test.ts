@@ -41,7 +41,7 @@ test("reduced-motion users get no smooth scroll or looping animation", () => {
   assert.ok(block, "a reduced-motion block exists");
   assert.match(block, /scroll-behavior:\s*auto/);
   assert.match(block, /animation-duration:\s*0\.001ms/);
-  assert.match(block, /\.marquee-track\s*\{\s*animation:\s*none/);
+  assert.match(block, /\.footer-marquee-track\s*\{\s*animation:\s*none/);
 });
 
 test("the site does not import a remote stylesheet or web font", () => {

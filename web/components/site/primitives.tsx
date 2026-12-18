@@ -37,25 +37,11 @@ export function SectionHead({ index, kicker, title, children, id }: {
         </Reveal>
         <Reveal delay={0.05}><h2 id={id} className="h2 mt-7 text-[clamp(2.2rem,5.2vw,4.4rem)]">{title}</h2></Reveal>
       </div>
-      <div className="flex flex-col justify-between gap-6 lg:col-span-4">
-        <Reveal className="hidden lg:block" y={8}>
-          <p className="pixel text-glow select-none text-right text-[clamp(5rem,9vw,8.5rem)] leading-[.8] text-pq/25" aria-hidden="true">{index}</p>
-        </Reveal>
+      <div className="flex flex-col justify-end gap-6 lg:col-span-4">
         {children && <Reveal delay={0.12}><div className="lede border-l border-pq/30 pl-5 text-[1.0625rem]">{children}</div></Reveal>}
       </div>
     </div>
   );
-}
-
-/** Panel that tracks the pointer for a soft spotlight. */
-export function SpotPanel({ children, className = "", as = "div" }: { children: ReactNode; className?: string; as?: "div" | "article" | "li" }) {
-  const Tag = as as ElementType;
-  function move(e: PointerEvent<HTMLElement>) {
-    const r = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
-  }
-  return <Tag onPointerMove={move} className={`panel ticks spot ${className}`}>{children}</Tag>;
 }
 
 export function CopyButton({ value, label }: { value: string; label: string }) {
@@ -86,43 +72,13 @@ export function ExtLink({ href, children, className = "" }: { href: string; chil
   );
 }
 
-const GLYPHS = "▓▒░<>/\\|{}[]#$%&*+=01ABCDEFΣΛΞΨΩ";
-
-/** Text that decrypts itself into place when it scrolls into view. */
-export function Scramble({ text, className = "", speed = 28 }: { text: string; className?: string; speed?: number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [out, setOut] = useState(text);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const io = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) return;
-      io.disconnect();
-      let frame = 0;
-      const total = text.length + 8;
-      timer = setInterval(() => {
-        frame += 1;
-        setOut(text.split("").map((ch, i) => {
-          if (ch === " " || i < frame - 8) return ch;
-          return GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
-        }).join(""));
-        if (frame >= total && timer) { clearInterval(timer); setOut(text); }
-      }, speed);
-    }, { threshold: 0.6 });
-    io.observe(el);
-    return () => { io.disconnect(); if (timer) clearInterval(timer); };
-  }, [text, speed]);
-  return <span ref={ref} className={className}><span className="sr-only">{text}</span><span aria-hidden="true">{out}</span></span>;
-}
-
 /** Monad-style bracketed mono kicker: { 01 · THE THREAT } */
 export function Kicker({ children, index, className = "" }: { children: string; index?: string; className?: string }) {
   return (
     <p className={`font-label inline-flex shrink-0 items-center gap-2 text-[11px] uppercase tracking-[.16em] text-pq ${className}`}>
       <span className="text-pq/60">{"{"}</span>
       {index && <><span className="text-fg/70">{index}</span><span className="text-pq/50">·</span></>}
-      <Scramble text={children} />
+      <span>{children}</span>
       <span className="text-pq/60">{"}"}</span>
     </p>
   );

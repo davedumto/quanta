@@ -79,7 +79,7 @@ export function Passport() {
         </Reveal>
 
         <Reveal delay={0.08}>
-          <div className="panel beam h-full p-6 sm:p-8"><PassportCheck /></div>
+          <div className="panel h-full p-6 sm:p-8"><PassportCheck /></div>
         </Reveal>
       </div>
     </section>

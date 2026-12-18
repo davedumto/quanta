@@ -122,7 +122,7 @@ export function Footer() {
         </motion.p>
 
         <div className="absolute left-0 top-12 z-10 w-full -rotate-2 scale-110 overflow-hidden border-y border-line-2 bg-ink/60 py-4 shadow-2xl backdrop-blur-md" aria-hidden="true">
-          <div className="font-label flex w-max animate-[footer-marquee_40s_linear_infinite] text-xs font-bold uppercase tracking-[0.3em] text-muted md:text-sm">
+          <div className="font-label footer-marquee-track flex w-max text-xs font-bold uppercase tracking-[0.3em] text-muted md:text-sm">
             <MarqueeRun />
             <MarqueeRun />
           </div>

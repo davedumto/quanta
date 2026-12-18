@@ -1,10 +1,8 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
-import { Icon } from "@/components/icon";
-import type { IconName } from "@/components/icon";
 import { HexWall } from "@/components/site/hexwall";
-import { Reveal, SectionHead, SpotPanel } from "@/components/site/primitives";
+import { Reveal, SectionHead } from "@/components/site/primitives";
 
 const threats: { label: string; note: string; title: string; body: string }[] = [
   {
@@ -59,18 +57,18 @@ export function Threat() {
         </Reveal>
         {threats.slice(1).map((t, i) => (
           <Reveal key={t.title} delay={0.08 + i * 0.08}>
-            <SpotPanel className="flex h-full flex-col p-7">
+            <div className="panel ticks flex h-full flex-col p-7">
               <p className="font-label text-[11px] uppercase tracking-[.16em] text-cl">{t.label}</p>
               <h3 className="mt-6 text-xl font-semibold tracking-tight">{t.title}</h3>
               <p className="mt-3 flex-1 leading-relaxed text-muted">{t.body}</p>
               <p className="mono mt-6 border-t border-line pt-4 text-xs text-faint">{t.note}</p>
-            </SpotPanel>
+            </div>
           </Reveal>
         ))}
       </div>
 
       <Reveal className="mt-4">
-        <SpotPanel className="beam grid gap-10 p-7 sm:p-10 lg:grid-cols-12">
+        <div className="panel ticks grid gap-10 p-7 sm:p-10 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <p className="label">The on-chain cost of quantum safety</p>
             <h3 className="mt-4 text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Up to 72× larger signatures, still within one Soroban call.</h3>
@@ -115,7 +113,7 @@ export function Threat() {
               </tbody>
             </table>
           </div>
-        </SpotPanel>
+        </div>
       </Reveal>
     </section>
   );

@@ -72,7 +72,7 @@ export function Proof() {
         </Reveal>
 
         <Reveal className="lg:col-span-8" delay={0.08}>
-          <div className="panel beam overflow-hidden shadow-[0_40px_100px_-40px_rgba(0,0,0,.9)]">
+          <div className="panel overflow-hidden shadow-[0_40px_100px_-40px_rgba(0,0,0,.9)]">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
               <div role="tablist" aria-label="Filter receipts" className="flex gap-1 rounded-xl border border-line bg-ink-2 p-1">
                 {tabs.map(([k, l, n]) => (

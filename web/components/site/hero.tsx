@@ -15,17 +15,10 @@ const stats: { label: string; value: number; unit?: string }[] = [
   { label: "Contract size", value: WASM_BYTES, unit: "B" },
 ];
 
-const ticker = [
-  "Stellar", "Soroban", "Protocol 30 “Bell”", "CAP-0087", "FIPS 204", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87",
-  "Guardian veto", "Two-person rule", "Timelocked rotation", "Anchored passport",
-];
-
 export function Hero() {
   const reduce = useReducedMotion();
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const fade = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
-  const sink = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : 140]);
   const rise = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : -60]);
 
   const enter = (d: number) => ({
@@ -44,7 +37,7 @@ export function Hero() {
           <motion.div {...enter(0.05)}><Kicker>Post-quantum custody on Stellar</Kicker></motion.div>
 
           <motion.h1 id="hero-title" {...enter(0.15)} className="display text-glow mt-7 text-[clamp(2.9rem,7.4vw,6rem)]">
-            Treasuries outlive<br />their <span className="serif glitch text-cl" data-text="keys">keys</span><span className="text-pq">.</span>
+            Treasuries outlive<br />their <span className="serif text-cl">keys</span><span className="text-pq">.</span>
           </motion.h1>
 
           <motion.p {...enter(0.3)} className="lede mt-7 max-w-[40rem] text-[1.0625rem] sm:text-[1.15rem]">
@@ -72,15 +65,6 @@ export function Hero() {
         ))}
       </motion.dl>
 
-      <div className="marquee overflow-hidden border-b border-line py-5" aria-hidden="true">
-        <div className="marquee-track">
-          {[...ticker, ...ticker].map((t, i) => (
-            <span key={i} className="flex items-center gap-8 px-8 text-sm font-medium tracking-tight text-faint">
-              {t}<span className="text-pq/50">✦</span>
-            </span>
-          ))}
-        </div>
-      </div>
     </section>
   );
 }

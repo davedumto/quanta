@@ -107,15 +107,6 @@ body {
 .ticks::before { top: -1px; left: -1px; border-width: 1px 0 0 1px; border-top-left-radius: 18px; }
 .ticks::after { bottom: -1px; right: -1px; border-width: 0 1px 1px 0; border-bottom-right-radius: 18px; }
 
-/* Cursor spotlight (set --mx/--my from JS) */
-.spot { --mx: 50%; --my: 50%; }
-.spot::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: radial-gradient(420px circle at var(--mx) var(--my), rgb(169 214 255 / 0.07), transparent 45%);
-  opacity: 0; transition: opacity .3s;
-}
-.spot:hover::after { opacity: 1; }
-
 /* ── Buttons ──────────────────────────────────────────────────────────────── */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
@@ -201,11 +192,6 @@ body {
 }
 
 /* ── Marquee ──────────────────────────────────────────────────────────────── */
-.marquee { mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
-.marquee-track { display: flex; width: max-content; animation: marquee 48s linear infinite; }
-.marquee:hover .marquee-track { animation-play-state: paused; }
-@keyframes marquee { to { transform: translateX(-50%); } }
-
 /* Pulsing status light */
 .beacon { position: relative; width: 7px; height: 7px; border-radius: 999px; background: var(--pass); }
 .beacon::after {
@@ -238,19 +224,6 @@ details > summary::-webkit-details-marker { display: none; }
 
 /* ── Crypto-futurist layer ────────────────────────────────────────────────── */
 
-/* Rotating chrome glint around a border: white light with an amber and ice fringe,
-   the same sheen as the background streaks. */
-@property --beam-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
-.beam { position: relative; isolation: isolate; }
-.beam::before {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; z-index: 5; pointer-events: none;
-  background: conic-gradient(from var(--beam-angle), transparent 0deg, transparent 270deg, rgb(255 178 122 / .45) 300deg, rgb(255 255 255 / .8) 318deg, rgb(169 214 255 / .5) 336deg, transparent 360deg);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor; mask-composite: exclude;
-  animation: beam-spin 8s linear infinite;
-}
-@keyframes beam-spin { to { --beam-angle: 360deg; } }
-
 /* Primary button: polished chrome with a white sheen that sweeps across. */
 .btn-glow {
   position: relative; overflow: hidden; color: var(--ink);
@@ -260,10 +233,11 @@ details > summary::-webkit-details-marker { display: none; }
 .btn-glow::after {
   content: ""; position: absolute; inset: 0; transform: translateX(-120%);
   background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .85) 50%, transparent 70%);
-  animation: sweep 3.6s ease-in-out infinite;
 }
+/* The sheen crosses once on hover, not on a loop. */
+.btn-glow:hover::after { animation: sweep .9s ease-out; }
 .btn-glow:hover { background: linear-gradient(180deg, #ffffff 0%, #e3e8ed 100%); }
-@keyframes sweep { 0%, 55% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+@keyframes sweep { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
 
 .grad-plasma {
   background: linear-gradient(95deg, #ffffff 0%, var(--pq) 70%);
@@ -278,16 +252,6 @@ details > summary::-webkit-details-marker { display: none; }
 .stage-pq { background: radial-gradient(110% 70% at 20% 0%, rgb(169 214 255 / .2), transparent 60%), linear-gradient(170deg, #161b22 0%, #0b0e13 70%); }
 .stage-cl { background: radial-gradient(110% 70% at 50% 0%, rgb(255 178 122 / .2), transparent 60%), linear-gradient(170deg, #161b22 0%, #0b0e13 70%); }
 .stage-chrome { background: radial-gradient(110% 70% at 80% 0%, rgb(255 255 255 / .13), transparent 60%), linear-gradient(170deg, #161b22 0%, #0b0e13 70%); }
-
-/* Glitch on the word that is going obsolete */
-.glitch { position: relative; display: inline-block; }
-.glitch::before, .glitch::after {
-  content: attr(data-text); position: absolute; inset: 0; pointer-events: none;
-}
-.glitch::before { color: var(--pq); transform: translate(2px, 0); clip-path: inset(0 0 60% 0); opacity: .7; animation: glitch-a 3.2s steps(1) infinite; }
-.glitch::after { color: var(--pq); transform: translate(-2px, 0); clip-path: inset(55% 0 0 0); opacity: .6; animation: glitch-b 3.2s steps(1) infinite; }
-@keyframes glitch-a { 0%, 88%, 100% { opacity: 0; } 89% { opacity: .8; transform: translate(4px,-1px); } 92% { opacity: .6; transform: translate(-3px,1px); clip-path: inset(20% 0 45% 0); } 95% { opacity: 0; } }
-@keyframes glitch-b { 0%, 88%, 100% { opacity: 0; } 90% { opacity: .7; transform: translate(-4px,1px); } 93% { opacity: .5; transform: translate(3px,0); clip-path: inset(70% 0 5% 0); } 96% { opacity: 0; } }
 
 /* Holographic credential */
 .holo {
@@ -315,6 +279,7 @@ details > summary::-webkit-details-marker { display: none; }
 
 /* ── Cinematic footer (ported from StellarCade's CinematicFooter) ─────────── */
 @keyframes footer-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.footer-marquee-track { animation: footer-marquee 40s linear infinite; }
 .footer-giant {
   font-family: var(--font-display), var(--font-sans); font-stretch: 110%;
   font-size: 11.4vw; line-height: .75; font-weight: 900; letter-spacing: -0.05em;
@@ -362,8 +327,6 @@ details > summary::-webkit-details-marker { display: none; }
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
-  .marquee-track { animation: none; }
-  .beam::before, .btn-glow::after, .glitch::before, .glitch::after { animation: none; }
-  .glitch::before, .glitch::after { display: none; }
+  .btn-glow::after, .footer-marquee-track { animation: none; }
   .holo { transform: none !important; }
 }
