@@ -178,7 +178,7 @@ export function Console() {
             <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
               <p className="text-sm text-muted">Policy requires <span className="text-fg">{required}</span></p>
               <button type="submit" className="btn btn-glow">
-                <Icon name="bolt" /> {run ? "Run again" : "Simulate spend()"}
+                {run ? "Run again" : "Simulate spend()"}
               </button>
             </div>
           </form>

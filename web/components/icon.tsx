@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 export type IconName =
   | "logo" | "arrow" | "external" | "shield" | "key" | "check" | "block" | "clock"
-  | "copy" | "github" | "lock" | "eye" | "rotate" | "file" | "bolt" | "spark" | "down" | "x";
+  | "copy" | "github" | "lock" | "eye" | "rotate" | "file" | "spark" | "down" | "x";
 
 const paths: Record<IconName, ReactNode> = {
   logo: <><path d="m12 2 8.75 5v10L12 22l-8.75-5V7L12 2Z"/><path d="m12 6.25 5.05 2.9v5.7L12 17.75l-5.05-2.9v-5.7L12 6.25Z"/><path d="m12 10 2 2-2 2-2-2 2-2Z"/></>,
@@ -19,7 +19,6 @@ const paths: Record<IconName, ReactNode> = {
   eye: <><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="3"/></>,
   rotate: <><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M20 20.5V16h-4.5"/></>,
   file: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></>,
-  bolt: <path d="M13 2 4.5 13.5H12L11 22l8.5-11.5H12L13 2Z"/>,
   spark: <path d="M12 3v4m0 10v4M3 12h4m10 0h4M5.6 5.6l2.8 2.8m7.2 7.2 2.8 2.8m0-12.8-2.8 2.8m-7.2 7.2-2.8 2.8"/>,
   down: <path d="M12 4v15m-6-6 6 6 6-6"/>,
   x: <path d="M6 6l12 12M18 6 6 18"/>,

@@ -1,10 +1,10 @@
 "use client";
 
-import { motion, useReducedMotion, useScroll, useSpring } from "motion/react";
-import { useRef } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
-import { Reveal, SectionHead } from "@/components/site/primitives";
-import { evidence, txHref } from "@/lib/evidence";
+import { SectionHead } from "@/components/site/primitives";
+import { evidence, short, txHref } from "@/lib/evidence";
 
 const chapters: { title: string; body: string; steps: string[]; tone: "cl" | "pq" | "mix" }[] = [
   { title: "Deploy and fund", tone: "cl", steps: ["3a", "3b", "3c"], body: "A 13 KB policy contract goes live with an Ed25519 ops key in slot 0, caps of 10 XLM per transaction and 30 XLM per day, and 50 XLM inside." },
@@ -19,12 +19,32 @@ const chapters: { title: string; body: string; steps: string[]; tone: "cl" | "pq
 ];
 
 const byStep = new Map(evidence.map((r) => [r.step, r]));
+const pad = (n: number) => String(n).padStart(2, "0");
+const onChain = (steps: string[]) => steps.filter((s) => byStep.get(s)?.tx).length;
 
+/**
+ * Block-explorer log: a sticky chapter readout on the left, plain ledger rows on
+ * the right. The row nearest the middle of the viewport is the active chapter.
+ */
 export function Lifecycle() {
   const reduce = useReducedMotion();
-  const ref = useRef<HTMLOListElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 70%", "end 60%"] });
-  const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 30, mass: 0.4 });
+  const [active, setActive] = useState(0);
+  const rows = useRef<(HTMLLIElement | null)[]>([]);
+
+  useEffect(() => {
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) setActive(Number((e.target as HTMLElement).dataset.index));
+        }
+      },
+      { rootMargin: "-45% 0px -50% 0px" },
+    );
+    rows.current.forEach((el) => el && io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
+  const c = chapters[active];
 
   return (
     <section id="lifecycle" className="relative mx-auto max-w-[1240px] px-5 py-28 sm:px-8 sm:py-36" aria-labelledby="lifecycle-title">
@@ -32,56 +52,69 @@ export function Lifecycle() {
         The full migration ran end to end on 14 December 2026. Every step below links to its transaction on Stellar Expert. Expected traps are shown too: a policy is only as good as what it refuses.
       </SectionHead>
 
-      <ol ref={ref} className="relative mt-16 grid gap-6 pl-12 lg:gap-4 lg:pl-0">
-        <span className="absolute bottom-3 left-[17px] top-3 w-px bg-line lg:left-1/2" aria-hidden="true" />
-        <motion.span style={{ scaleY: reduce ? 1 : progress }}
-          className="absolute bottom-3 left-[17px] top-3 w-[2px] origin-top -translate-x-[0.5px] bg-gradient-to-b from-cl via-pq to-violet shadow-[0_0_16px_rgba(127,230,255,.7)] lg:left-1/2" aria-hidden="true" />
-        {chapters.map((c, i) => {
-          const right = i % 2 === 1;
-          const glow = c.tone === "cl" ? "var(--cl)" : c.tone === "pq" ? "var(--pq)" : "var(--violet)";
-          return (
-            <Reveal as="li" key={c.title} y={16} className="relative lg:grid lg:grid-cols-2 lg:gap-20">
-              <span className="absolute -left-12 top-7 grid size-[35px] place-items-center rounded-full border bg-ink lg:left-1/2 lg:-translate-x-1/2"
-                style={{ borderColor: glow, boxShadow: `0 0 0 5px var(--ink), 0 0 26px -2px ${glow}`, color: glow }}>
-                <span className="mono text-[12px] font-semibold">{String(i + 1).padStart(2, "0")}</span>
-              </span>
-              <span className={`absolute top-[45px] hidden h-px w-14 lg:block ${right ? "left-[calc(50%+18px)]" : "right-[calc(50%+18px)]"}`}
-                style={{ background: `linear-gradient(${right ? "90deg" : "270deg"}, ${glow}, transparent)` }} aria-hidden="true" />
-              <div className={`panel group relative overflow-hidden p-6 transition duration-500 hover:border-line-2 sm:p-7 ${right ? "lg:col-start-2" : ""}`}>
-                <span className="grad-plasma pointer-events-none absolute -right-2 -top-6 select-none text-[7rem] font-bold leading-none opacity-[.07] transition duration-700 group-hover:opacity-[.14]" aria-hidden="true">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <h3 className="relative text-xl font-semibold tracking-tight">{c.title}</h3>
-                <p className="relative mt-2 leading-relaxed text-muted">{c.body}</p>
-                <ul className="relative mt-5 flex flex-wrap gap-2">
-                  {c.steps.map((s) => {
-                    const r = byStep.get(s);
+      <div className="mt-16 grid gap-10 lg:grid-cols-12">
+        <aside className="hidden lg:col-span-4 lg:block" aria-hidden="true">
+          <div className="sticky top-28">
+            <p className="label">Chapter</p>
+            <div className="relative mt-3 h-[8.5rem] overflow-hidden">
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.p key={active}
+                  initial={reduce ? false : { y: "60%", opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={reduce ? undefined : { y: "-60%", opacity: 0 }}
+                  transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                  className={`pixel absolute inset-0 text-[8.5rem] leading-none ${c.tone === "cl" ? "text-cl" : "text-pq"}`}>
+                  {pad(active + 1)}
+                </motion.p>
+              </AnimatePresence>
+            </div>
+            <p className="mt-5 min-h-[4rem] text-2xl font-semibold leading-tight tracking-tight">{c.title}</p>
+            <div className="mt-6 flex gap-1.5">
+              {chapters.map((ch, i) => (
+                <span key={ch.title} className={`h-1 flex-1 rounded-full transition-colors duration-500 ${i <= active ? (ch.tone === "cl" ? "bg-cl" : "bg-pq") : "bg-line-2"}`} />
+              ))}
+            </div>
+            <p className="mono mt-4 flex justify-between text-xs text-muted">
+              <span>{pad(active + 1)} / {pad(chapters.length)}</span>
+              <span>{onChain(c.steps)} of {c.steps.length} on-chain</span>
+            </p>
+          </div>
+        </aside>
+
+        <ol className="border-t border-line lg:col-span-8">
+          {chapters.map((ch, i) => (
+            <li key={ch.title} ref={(el) => { rows.current[i] = el; }} data-index={i}
+              className={`grid gap-4 border-b border-line py-9 transition-opacity duration-500 sm:grid-cols-[72px_1fr] ${i === active ? "" : "lg:opacity-45"}`}>
+              <p className="mono text-sm text-muted"><span className={i === active ? "text-fg" : ""}>{pad(i + 1)}</span></p>
+              <div className="min-w-0">
+                <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{ch.title}</h3>
+                <p className="mt-2 max-w-2xl leading-relaxed text-muted">{ch.body}</p>
+                <ul className="mono mt-6 divide-y divide-line border-y border-line text-[13px]">
+                  {ch.steps.map((step) => {
+                    const r = byStep.get(step);
                     if (!r) return null;
-                    const cls = `mono inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition ${
-                      r.kind === "pass" ? "border-pass/25 bg-pass/[.04] text-pass" : "border-trap/30 bg-trap/[.04] text-trap"}`;
-                    const content = <>
-                      <Icon name={r.kind === "pass" ? "check" : "block"} className="size-3" />
-                      <span className="text-fg/80">{s}</span>
-                      <span className="text-muted">{r.outcome}</span>
-                    </>;
+                    const ok = r.kind === "pass";
                     return (
-                      <li key={s}>
+                      <li key={step} className="flex items-center gap-4 py-2.5">
+                        <span className={`w-4 ${ok ? "text-pass" : "text-trap"}`} aria-hidden="true">{ok ? "✓" : "✕"}</span>
+                        <span className="w-10 shrink-0 text-faint">{step}</span>
+                        <span className={`min-w-0 flex-1 truncate ${ok ? "text-fg/85" : "text-trap"}`}>{r.outcome}</span>
                         {r.tx ? (
-                          <a href={txHref(r.tx)} target="_blank" rel="noopener noreferrer" className={`${cls} hover:bg-white/5`} title={r.claim}>
-                            {content}<Icon name="external" className="size-3 text-muted" /><span className="sr-only"> step {s} transaction (opens in a new tab)</span>
+                          <a href={txHref(r.tx)} target="_blank" rel="noopener noreferrer" title={r.claim}
+                            className="flex shrink-0 items-center gap-1.5 text-muted transition hover:text-pq">
+                            {short(r.tx)} <Icon name="external" className="size-3" />
+                            <span className="sr-only"> step {step} transaction (opens in a new tab)</span>
                           </a>
                         ) : (
-                          <span className={`${cls} border-dashed`} title={`${r.claim}: trapped in simulation, no transaction sent`}>{content}</span>
+                          <span className="shrink-0 text-faint" title={`${r.claim}: trapped in simulation, no transaction sent`}>simulated · no tx</span>
                         )}
                       </li>
                     );
                   })}
                 </ul>
               </div>
-            </Reveal>
-          );
-        })}
-      </ol>
+            </li>
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }

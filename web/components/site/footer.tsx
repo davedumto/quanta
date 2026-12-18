@@ -74,7 +74,7 @@ function Magnetic({ href, external, className = "", children }: {
 }
 
 const big: { href: string; label: string; icon: IconName; external?: boolean }[] = [
-  { href: "#console", label: "Open the console", icon: "bolt" },
+  { href: "#console", label: "Open the console", icon: "arrow" },
   { href: REPO_URL, label: "Read the contract", icon: "github", external: true },
 ];
 const small: { href: string; label: string; external?: boolean }[] = [

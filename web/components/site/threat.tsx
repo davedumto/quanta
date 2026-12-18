@@ -6,19 +6,22 @@ import type { IconName } from "@/components/icon";
 import { HexWall } from "@/components/site/hexwall";
 import { Reveal, SectionHead, SpotPanel } from "@/components/site/primitives";
 
-const threats: { icon: IconName; title: string; body: string }[] = [
+const threats: { label: string; note: string; title: string; body: string }[] = [
   {
-    icon: "eye",
+    label: "01 · The exposure",
+    note: "",
     title: "Every G-address is a public key, on the ledger forever.",
     body: "Once an account holds funds, its Ed25519 key is readable by anyone, in every archive, indefinitely. An attacker only has to collect it once.",
   },
   {
-    icon: "bolt",
+    label: "02 · The attack",
+    note: "Breaks · Ed25519 discrete log",
     title: "Shor’s algorithm forges",
     body: "A large enough quantum computer solves the elliptic-curve discrete log. Then an attacker can sign as any Ed25519 key it has seen.",
   },
   {
-    icon: "clock",
+    label: "03 · The constraint",
+    note: "Answer · a cutover the owner arms",
     title: "Treasuries can’t move overnight",
     body: "DAOs, anchors and funds hold keys for years. Migration needs a deadline enforced on-chain, not a reminder in a runbook.",
   },
@@ -56,13 +59,11 @@ export function Threat() {
         </Reveal>
         {threats.slice(1).map((t, i) => (
           <Reveal key={t.title} delay={0.08 + i * 0.08}>
-            <SpotPanel className="h-full overflow-hidden p-7">
-              <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-[radial-gradient(circle,rgb(255_162_92/.22),transparent_65%)]" aria-hidden="true" />
-              <span className="relative grid size-12 place-items-center rounded-2xl border border-cl/30 bg-cl/10 text-cl shadow-[0_0_30px_-6px_var(--cl)]">
-                <Icon name={t.icon} className="size-5" />
-              </span>
-              <h3 className="mt-8 text-xl font-semibold tracking-tight">{t.title}</h3>
-              <p className="mt-3 leading-relaxed text-muted">{t.body}</p>
+            <SpotPanel className="flex h-full flex-col p-7">
+              <p className="font-label text-[11px] uppercase tracking-[.16em] text-cl">{t.label}</p>
+              <h3 className="mt-6 text-xl font-semibold tracking-tight">{t.title}</h3>
+              <p className="mt-3 flex-1 leading-relaxed text-muted">{t.body}</p>
+              <p className="mono mt-6 border-t border-line pt-4 text-xs text-faint">{t.note}</p>
             </SpotPanel>
           </Reveal>
         ))}
