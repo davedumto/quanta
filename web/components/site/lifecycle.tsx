@@ -79,24 +79,26 @@ export function Lifecycle() {
           </div>
         </aside>
 
-        <ol className="border-t border-line lg:col-span-8">
+        <ol className="panel !rounded-2xl px-5 sm:px-8 lg:col-span-8">
           {chapters.map((ch, i) => (
             <li key={ch.title} ref={(el) => { rows.current[i] = el; }} data-index={i}
-              className={`grid gap-4 border-b border-line py-9 transition-opacity duration-500 sm:grid-cols-[72px_1fr] ${i === active ? "" : "lg:opacity-45"}`}>
-              <p className="mono text-sm text-muted"><span className={i === active ? "text-fg" : ""}>{pad(i + 1)}</span></p>
+              className="relative grid gap-4 border-b border-line py-9 last:border-b-0 sm:grid-cols-[72px_1fr]">
+              {/* Active chapter: a coloured rail instead of dimming the others, so every row stays readable. */}
+              <span aria-hidden="true" className={`absolute -left-5 top-9 bottom-9 hidden w-0.5 rounded-full transition-opacity duration-500 sm:-left-8 lg:block ${ch.tone === "cl" ? "bg-cl" : "bg-pq"} ${i === active ? "opacity-100" : "opacity-0"}`} />
+              <p className="mono text-sm"><span className={i === active ? (ch.tone === "cl" ? "text-cl" : "text-pq") : "text-muted"}>{pad(i + 1)}</span></p>
               <div className="min-w-0">
                 <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{ch.title}</h3>
-                <p className="mt-2 max-w-2xl leading-relaxed text-muted">{ch.body}</p>
+                <p className="mt-2 max-w-2xl leading-relaxed text-fg/75">{ch.body}</p>
                 <ul className="mono mt-6 divide-y divide-line border-y border-line text-[13px]">
                   {ch.steps.map((step) => {
                     const r = byStep.get(step);
                     if (!r) return null;
                     const ok = r.kind === "pass";
                     return (
-                      <li key={step} className="flex items-center gap-4 py-2.5">
+                      <li key={step} className="flex items-center gap-3 py-2.5 sm:gap-4">
                         <span className={`w-4 ${ok ? "text-pass" : "text-trap"}`} aria-hidden="true">{ok ? "✓" : "✕"}</span>
-                        <span className="w-10 shrink-0 text-faint">{step}</span>
-                        <span className={`min-w-0 flex-1 truncate ${ok ? "text-fg/85" : "text-trap"}`}>{r.outcome}</span>
+                        <span className="w-8 shrink-0 text-muted sm:w-10">{step}</span>
+                        <span className={`min-w-0 flex-1 break-words sm:truncate ${ok ? "text-fg" : "text-trap"}`}>{r.outcome}</span>
                         {r.tx ? (
                           <a href={txHref(r.tx)} target="_blank" rel="noopener noreferrer" title={r.claim}
                             className="flex shrink-0 items-center gap-1.5 text-muted transition hover:text-pq">
@@ -104,7 +106,7 @@ export function Lifecycle() {
                             <span className="sr-only"> step {step} transaction (opens in a new tab)</span>
                           </a>
                         ) : (
-                          <span className="shrink-0 text-faint" title={`${r.claim}: trapped in simulation, no transaction sent`}>simulated · no tx</span>
+                          <span className="shrink-0 text-muted" title={`${r.claim}: trapped in simulation, no transaction sent`}>simulated · no tx</span>
                         )}
                       </li>
                     );
