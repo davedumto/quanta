@@ -70,9 +70,9 @@ export function Lattice({ className = "" }: { className?: string }) {
       const rx = -0.42 + Math.sin(t * 0.05) * 0.08 + my * 0.3;
       const cy = Math.cos(ry), sy = Math.sin(ry), cx = Math.cos(rx), sx = Math.sin(rx);
       const wide = w > 900;
-      const ox = wide ? w * 0.7 : w * 0.62;
-      const oy = wide ? h * 0.42 : h * 0.3;
-      const scale = Math.min(w * 0.6, h) * (wide ? 0.072 : 0.075);
+      const ox = wide ? w * 0.68 : w * 0.8;
+      const oy = wide ? h * 0.36 : h * 0.2;
+      const scale = wide ? Math.min(w * 0.6, h) * 0.072 : w * 0.085;
       const cam = 15;
 
       for (let i = 0; i < pts.length; i++) {

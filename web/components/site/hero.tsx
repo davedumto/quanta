@@ -52,14 +52,14 @@ export function Hero() {
         <div className="lg:col-span-7">
           <motion.div {...enter(0.05)}>
             <a href="#proof" className="group inline-flex items-center gap-3 rounded-full border border-line bg-ink/60 py-1.5 pl-1.5 pr-4 text-sm text-muted backdrop-blur transition hover:border-line-2 hover:text-fg">
-              <span className="rounded-full bg-pq/10 px-2.5 py-0.5 mono text-[11px] tracking-wider text-pq">STELLAR HACKS · FULL ORBIT</span>
+              <span className="rounded-full bg-pq/10 px-2.5 py-0.5 mono text-[11px] tracking-wider text-pq"><span className="max-sm:hidden">STELLAR HACKS · </span>FULL ORBIT</span>
               {evidenceStats.onChain} on-chain receipts
               <Icon name="arrow" className="size-3.5 transition group-hover:translate-x-0.5" />
             </a>
           </motion.div>
 
           <motion.h1 id="hero-title" {...enter(0.15)} className="display mt-8 text-[clamp(3.1rem,8.6vw,7.6rem)]">
-            Treasuries<br />outlive their <span className="relative inline-block text-cl">keys<span className="absolute -right-1 top-[0.08em] translate-x-full mono text-[0.13em] font-normal tracking-wider text-cl/80 max-sm:hidden">ED25519</span></span><span className="text-pq">.</span>
+            Treasuries<br />outlive their <span className="text-cl">keys</span><span className="text-pq">.</span>
           </motion.h1>
 
           <motion.p {...enter(0.3)} className="lede mt-8 max-w-[38rem] text-[1.125rem] sm:text-[1.2rem]">
@@ -77,7 +77,7 @@ export function Hero() {
         <motion.aside {...enter(0.55)} className="lg:col-span-5 lg:pb-2 lg:pl-20 xl:pl-28" aria-label="Vault state after the recorded run">
           <div className="panel ticks overflow-hidden">
             <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-              <span className="label">Vault state · after cutover</span>
+              <span className="label">Vault state</span>
               <span className="flex items-center gap-2 rounded-full border border-pq/30 bg-pq/10 px-2.5 py-1 mono text-[11px] tracking-wider text-pq">
                 <Icon name="lock" className="size-3" /> STRICT
               </span>

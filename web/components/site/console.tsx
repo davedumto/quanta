@@ -94,9 +94,9 @@ export function Console() {
       </SectionHead>
 
       <Reveal className="mt-14">
-        <div className="panel ticks grid overflow-hidden lg:grid-cols-[1.05fr_1fr]">
+        <div className="panel ticks grid grid-cols-1 overflow-hidden lg:grid-cols-[1.05fr_1fr]">
           {/* ── Compose ── */}
-          <form onSubmit={execute} className="border-line p-6 sm:p-8 lg:border-r" aria-label="Compose a simulated spend">
+          <form onSubmit={execute} className="min-w-0 border-line p-6 sm:p-8 lg:border-r" aria-label="Compose a simulated spend">
             <div className="flex flex-wrap items-center gap-2">
               <span className="label mr-1">Recorded paths</span>
               {presets.map((p) => (
@@ -184,7 +184,7 @@ export function Console() {
           </form>
 
           {/* ── Trace ── */}
-          <div className="relative flex min-h-[560px] flex-col bg-ink-2/70 p-6 sm:p-8">
+          <div className="relative flex min-h-[560px] min-w-0 flex-col bg-ink-2/70 p-6 sm:p-8">
             <div className="flex items-center justify-between">
               <span className="label">Execution trace</span>
               <span className="mono text-[11px] text-faint">simulated · no network</span>

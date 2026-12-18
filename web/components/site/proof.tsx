@@ -27,7 +27,7 @@ export function Proof() {
         Every claim on this site traces to a row in the repository’s evidence file, and every on-chain row to a transaction you can open.
       </SectionHead>
 
-      <div className="mt-16 grid gap-4 lg:grid-cols-12">
+      <div className="mt-16 grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Reveal className="lg:col-span-4">
           <div className="panel ticks flex h-full flex-col p-6 sm:p-7">
             <p className="label">Vault contract · Testnet</p>

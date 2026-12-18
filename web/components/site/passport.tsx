@@ -26,7 +26,7 @@ export function Passport() {
         The vault publishes a canonical JSON passport and anchors its SHA-256 on-chain. Auditors, counterparties and judges can check that the file they hold is the one the owner committed to.
       </SectionHead>
 
-      <div className="mt-16 grid gap-4 lg:grid-cols-2">
+      <div className="mt-16 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Reveal>
           <article className="panel ticks relative h-full overflow-hidden p-6 sm:p-8" aria-label="Policy passport">
             <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full border border-pq/10" aria-hidden="true" />
