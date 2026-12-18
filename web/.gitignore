@@ -44,3 +44,5 @@ next-env.d.ts
 local.db
 .env*
 !.env.example
+.next-verify/
+prototype/

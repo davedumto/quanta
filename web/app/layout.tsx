@@ -1,40 +1,47 @@
-import type { Metadata } from "next";
-import { Chakra_Petch, DM_Sans } from "next/font/google";
+import { SiteBackground } from "@/components/site/site-background";
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const dmSans = DM_Sans({
-  variable: "--font-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-});
-
-const chakraPetch = Chakra_Petch({
+// Self-hosted, OFL-licensed (see app/fonts/LICENSE-*.txt). No requests to a font CDN.
+const display = localFont({
+  src: "./fonts/hubot-sans-latin-wdth-normal.woff2",
   variable: "--font-display",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  style: ["normal"],
+  weight: "200 900",
+  style: "normal",
+  declarations: [{ prop: "font-stretch", value: "75% 125%" }],
+  display: "swap",
+});
+const label = localFont({
+  src: "./fonts/martian-mono-latin-wdth-normal.woff2",
+  variable: "--font-label",
+  weight: "100 800",
+  declarations: [{ prop: "font-stretch", value: "75% 112.5%" }],
+  display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
   title: "QuantaVault | Post-quantum custody for Stellar treasuries",
   description:
-    "QuantaVault adds policy to Stellar's post-quantum primitives: hybrid ML-DSA signatures, spending caps, guardian vetoes, timelocks, and an enforceable migration deadline. Testnet only.",
-  openGraph: {
-    title: "QuantaVault",
-    description:
-      "Post-quantum custody policies for long-lived Stellar treasuries.",
-    type: "website",
-  },
+    "A Soroban custody policy that moves a Stellar treasury from Ed25519 to ML-DSA on a deadline you arm, with spend caps, a guardian and a timelocked key rotation. Every claim backed by a Testnet receipt.",
+  applicationName: "QuantaVault",
+  icons: { icon: "/quanta.svg" },
+  robots: { index: false, follow: false },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = { themeColor: "#05070a", colorScheme: "dark" };
+
+export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en" className={`${dmSans.variable} ${chakraPetch.variable}`}>
-      <body>{children}</body>
+    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable} ${display.variable} ${label.variable}`}>
+      <body>
+        <SiteBackground />
+        {children}
+      </body>
     </html>
   );
 }

@@ -1,0 +1,16 @@
+{
+  "asset": "XLM-SAC:CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "checks": {
+    "deadline_armed": true,
+    "hybrid_enforced": true,
+    "key_age_ok": true,
+    "pq_auth": true,
+    "quorum": false
+  },
+  "mode": "strict",
+  "nonce": 1,
+  "policy_hash": "948609fdf6917028448d00fa6b72cc008607b0a0a0507f4712074b61be6932dc",
+  "posture": 80,
+  "schema": "quanta-vault-passport/1",
+  "vault": "CC4HKELOZ6FZXJKFKBYCF5NF7XZ74DIAGG2KXTFKSHDY5STKHUIEY5GX"
+}
