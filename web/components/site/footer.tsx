@@ -5,7 +5,6 @@ import {
 } from "motion/react";
 import { useRef, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/icon";
-import { Lattice } from "@/components/site/lattice";
 import { REPO_URL } from "@/lib/evidence";
 import { EVIDENCE_SOURCE_URL } from "@/lib/rehearsal";
 
@@ -109,12 +108,10 @@ export function Footer() {
       className="relative w-full sm:h-[100svh]"
       style={{ clipPath: "polygon(0% 0, 100% 0%, 100% 100%, 0 100%)" }}
     >
-      <footer className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-hidden bg-ink text-fg sm:fixed sm:bottom-0 sm:left-0 sm:h-[100svh]">
-        {/* The hero's lattice returns, faint, to bookend the page. */}
-        <div className="pointer-events-none absolute inset-0 z-0 opacity-60" aria-hidden="true">
-          <Lattice className="size-full" intensity={0.55} />
-        </div>
-        <div className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_55%_40%_at_50%_48%,var(--ink)_20%,transparent_75%)]" aria-hidden="true" />
+      <footer className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-hidden text-fg sm:fixed sm:bottom-0 sm:left-0 sm:h-[100svh]">
+        {/* No fill of its own: the site's Chrome Arcs background returns here, bookending the hero.
+            A dark halo keeps the headline and links readable over it. */}
+        <div className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_60%_45%_at_50%_45%,rgb(5_7_10/.75),transparent_75%)] max-sm:bg-[radial-gradient(ellipse_95%_50%_at_50%_45%,rgb(5_7_10/.8),transparent_80%)]" aria-hidden="true" />
 
         <motion.p
           style={still ? undefined : { y: giantY, scale: giantScale, opacity: giantOpacity }}

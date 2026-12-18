@@ -110,7 +110,7 @@ export function Console() {
             {/* Clock */}
             <fieldset className="mt-8">
               <legend className="label">Ledger clock</legend>
-              <div className="relative mt-3 grid grid-cols-2 rounded-xl border border-line bg-ink-2 p-1" role="radiogroup" aria-label="Vault mode">
+              <div className="relative mt-3 grid grid-cols-2 rounded-xl border border-line bg-black p-1" role="radiogroup" aria-label="Vault mode">
                 <motion.span layout className={`absolute inset-y-1 w-[calc(50%-4px)] rounded-lg ${form.strict ? "left-[calc(50%+0px)] bg-pq/12 ring-1 ring-pq/40" : "left-1 bg-cl/12 ring-1 ring-cl/40"}`}
                   transition={{ type: "spring", stiffness: 420, damping: 36 }} aria-hidden="true" />
                 {[false, true].map((s) => (
@@ -184,13 +184,13 @@ export function Console() {
           </form>
 
           {/* ── Trace ── */}
-          <div className="relative flex min-h-[560px] min-w-0 flex-col bg-ink p-6 sm:p-8">
+          <div className="relative flex min-h-[560px] min-w-0 flex-col bg-black p-6 sm:p-8">
             <div className="flex items-center justify-between">
               <span className="label">Execution trace</span>
               <span className="mono text-[11px] text-faint">simulated · no network</span>
             </div>
 
-            <pre className="mono mt-5 overflow-x-auto rounded-xl border border-line bg-ink/80 p-4 text-[12.5px] leading-6 text-muted">
+            <pre className="mono mt-5 overflow-x-auto rounded-xl border border-line bg-black p-4 text-[12.5px] leading-6 text-muted">
               <span className="text-pq">vault</span>.spend(payload<span className="text-faint">[139]</span>, token, recipient,{"\n"}
               {args.map(([k, v, tone], i) => (
                 <span key={k}>{"  "}{k}: <span className={tone === "cl" ? "text-cl" : tone === "pq" ? "text-pq" : "text-faint"}>{v}</span>{i < args.length - 1 ? "," : ""}{"\n"}</span>

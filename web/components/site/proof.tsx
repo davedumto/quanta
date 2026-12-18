@@ -72,7 +72,7 @@ export function Proof() {
 
             <div className="mt-8 grid grid-cols-3 gap-px overflow-hidden border border-line bg-line">
               {[[evidenceStats.onChain, "on-chain"], [evidenceStats.pass, "passed"], [evidenceStats.trap, "refused"]].map(([n, l]) => (
-                <div key={String(l)} className="bg-ink-2 px-3 py-4 text-center">
+                <div key={String(l)} className="bg-black px-3 py-4 text-center">
                   <p className="pixel text-4xl">{n}</p><p className="mt-1 text-[11px] text-muted">{l}</p>
                 </div>
               ))}
@@ -89,7 +89,7 @@ export function Proof() {
         <Reveal className="lg:col-span-8" delay={0.08}>
           <div className="panel overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-              <div role="tablist" aria-label="Filter receipts" className="flex gap-1 rounded-xl border border-line bg-ink-2 p-1">
+              <div role="tablist" aria-label="Filter receipts" className="flex gap-1 rounded-xl border border-line bg-black p-1">
                 {tabs.map(([k, l, n]) => (
                   <button key={k} role="tab" aria-selected={filter === k} aria-controls="ledger" onClick={() => setFilter(k)}
                     className={`relative rounded-lg px-3 py-1.5 text-sm transition ${filter === k ? "text-fg" : "text-muted hover:text-fg"}`}>
@@ -103,7 +103,7 @@ export function Proof() {
             <div id="ledger" role="tabpanel" className="max-h-[620px] overflow-y-auto [scrollbar-color:var(--line-2)_transparent]">
               <table className="w-full text-left text-sm">
                 <caption className="sr-only">Recorded Testnet steps</caption>
-                <thead className="sticky top-0 z-10 bg-ink-2/95 backdrop-blur">
+                <thead className="sticky top-0 z-10 bg-black">
                   <tr className="label !text-[10px]">
                     <th scope="col" className="px-5 py-3 font-normal">Step</th>
                     <th scope="col" className="px-3 py-3 font-normal">Claim</th>

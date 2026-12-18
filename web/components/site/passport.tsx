@@ -33,7 +33,7 @@ export function Passport() {
             <div className="pointer-events-none absolute -right-10 -top-10 size-44 rounded-full border border-pq/15" aria-hidden="true" />
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-2.5">
-                <span className="grid size-9 place-items-center rounded-lg border border-line-2 bg-ink-3 text-pq"><Icon name="logo" className="size-[18px]" /></span>
+                <span className="grid size-9 place-items-center rounded-lg border border-line-2 bg-black text-pq"><Icon name="logo" className="size-[18px]" /></span>
                 <span><span className="block text-sm font-semibold">Policy passport</span><span className="mono text-[11px] text-muted">quanta-vault-passport/1</span></span>
               </span>
               <span className="mono rounded-full border border-pq/30 bg-pq/10 px-2.5 py-1 text-[11px] tracking-wider text-pq">MODE · STRICT</span>

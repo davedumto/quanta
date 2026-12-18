@@ -4,7 +4,6 @@ import { motion, useReducedMotion, useScroll, useTransform } from "motion/react"
 import { useRef } from "react";
 import { Icon } from "@/components/icon";
 import { Kicker } from "@/components/site/primitives";
-import { Lattice } from "@/components/site/lattice";
 import { evidenceStats } from "@/lib/evidence";
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -13,8 +12,7 @@ export function Hero() {
   const reduce = useReducedMotion();
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const drift = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : 120]);
-  const fade = useTransform(scrollYProgress, [0, 0.8], [1, reduce ? 1 : 0.2]);
+  const rise = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : -60]);
 
   const enter = (d: number) => ({
     initial: reduce ? false : { opacity: 0, y: 40 },
@@ -24,12 +22,10 @@ export function Hero() {
 
   return (
     <section ref={ref} id="top" className="relative isolate min-h-[100svh] overflow-hidden" aria-labelledby="hero-title">
-      {/* The lattice sits top right on wide screens and fills the top on phones. */}
-      <motion.div style={{ y: drift, opacity: fade }} className="absolute inset-x-0 top-0 -z-10 h-[46svh] lg:bottom-[34%] lg:left-[48%] lg:right-[2%] lg:top-[6%] lg:h-auto">
-        <Lattice className="size-full" />
-      </motion.div>
+      {/* A dark halo behind the copy so it keeps its contrast where it crosses a bright arc. */}
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_55%_at_20%_85%,rgb(5_7_10/.8),transparent_70%)]" aria-hidden="true" />
 
-      <div className="mx-auto flex min-h-[100svh] max-w-[1400px] flex-col justify-end px-5 pb-12 pt-28 sm:px-8 lg:pb-16">
+      <motion.div style={{ y: rise }} className="mx-auto flex min-h-[100svh] max-w-[1400px] flex-col justify-end px-5 pb-12 pt-28 sm:px-8 lg:pb-16">
         <div className="grid items-end gap-10 lg:grid-cols-12">
           <motion.h1 id="hero-title" {...enter(0.1)} className="display text-[clamp(4rem,11.5vw,11.5rem)] lg:col-span-8">
             Treasuries outlive their keys.
@@ -47,7 +43,7 @@ export function Hero() {
             </motion.div>
           </div>
         </div>
-      </div>
+      </motion.div>
     </section>
   );
 }

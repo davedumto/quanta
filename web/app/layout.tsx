@@ -1,3 +1,4 @@
+import { SiteBackground } from "@/components/site/site-background";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { GeistSans } from "geist/font/sans";
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
   return (
     <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable} ${display.variable} ${label.variable}`}>
       <body>
+        <SiteBackground />
         {children}
       </body>
     </html>

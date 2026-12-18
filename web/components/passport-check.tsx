@@ -73,7 +73,7 @@ export function PassportCheck() {
         </label>
       </div>
 
-      <div className="mt-6 rounded-xl border border-line bg-ink/70 p-4">
+      <div className="mt-6 rounded-xl border border-line bg-black p-4">
         <p className="label !text-[10px]">Reference SHA-256 · anchored at step 12</p>
         <code className="mono mt-2 block break-all text-[12.5px] leading-6">
           {digest
