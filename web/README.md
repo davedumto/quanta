@@ -53,3 +53,8 @@ Run smoke against the compiled app on localhost. Tests cover the policy mirror a
 - `lib/evidence.ts` holds the recorded run. Keep it in step with `EVIDENCE.md`; the tests fail if a transaction hash is missing from that file.
 - `public/passport-reference.json` holds the exact committed bytes. Line endings change the hash.
 - A live read adapter (`get_config`, `get_key_slot`, `get_accumulator`, `get_passport`) or a real wallet flow must stay separate from the console, with explicit loading, stale and unreachable states.
+
+## Credits
+
+- Photo in the custody band (`public/media/band-cables.jpg`): Scott Rodgerson, [Unsplash](https://unsplash.com/photos/PSpf_XgOM5w), used under the Unsplash License. Resized to 2400 px and re-encoded without metadata.
+- Fonts in `app/fonts/` (Hubot Sans, Instrument Serif, Doto, Martian Mono) are self-hosted under the SIL Open Font License; licence files sit beside them.

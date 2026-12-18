@@ -19,8 +19,8 @@ function contrast(a: string, b: string) {
   const y = luminance(b);
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
-function token(name: string, scope = css) {
-  const match = scope.match(new RegExp("--" + name + ":\\s*(#[0-9a-f]{6});", "i"));
+function token(name: string) {
+  const match = css.match(new RegExp("--" + name + ":\\s*(#[0-9a-f]{6});", "i"));
   assert.ok(match, "Missing direct color token: " + name);
   return match[1];
 }
@@ -34,18 +34,6 @@ test("text tokens meet WCAG AA (4.5:1) on every dark surface", () => {
   }
   assert.ok(contrast(token("ink"), token("fg")) >= 4.5, "primary button text");
   assert.ok(contrast(token("focus"), token("ink")) >= 3, "keyboard focus remains visible");
-});
-
-test("text tokens meet WCAG AA (4.5:1) on every light paper surface", () => {
-  const paper = css.split(/\n\.paper \{/)[1]?.split("}")[0];
-  assert.ok(paper, "Missing .paper token block");
-  for (const surface of ["ink", "ink-2", "ink-3"]) {
-    for (const fg of ["fg", "muted", "faint", "pq", "cl", "pass", "trap", "violet"]) {
-      const ratio = contrast(token(fg, paper), token(surface, paper));
-      assert.ok(ratio >= 4.5, `paper: ${fg} on ${surface} is ${ratio.toFixed(2)}:1`);
-    }
-  }
-  assert.ok(contrast(token("ink", paper), token("fg", paper)) >= 4.5, "paper: primary button text");
 });
 
 test("reduced-motion users get no smooth scroll or looping animation", () => {

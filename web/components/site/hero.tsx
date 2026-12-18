@@ -49,7 +49,7 @@ export function Hero() {
             className="beam-v absolute bottom-[27%] left-1/2 max-sm:hidden h-[9%] w-px origin-bottom -translate-x-1/2" />
           <motion.div {...enter(1.5)} className="absolute bottom-[35%] left-1/2 -translate-x-1/2 max-sm:hidden">
             <span className="mono flex items-center gap-2 whitespace-nowrap rounded-full border border-white/20 bg-ink/70 px-3 py-1 text-[10px] tracking-[.2em] text-fg backdrop-blur-md">
-              <i className="size-1.5 rounded-full bg-white" /> ARMED DEADLINE
+              <i className="size-1.5 rounded-full bg-white shadow-[0_0_10px_#fff]" /> ARMED DEADLINE
             </span>
           </motion.div>
           <motion.p {...enter(1.7)} className="mono absolute bottom-[34%] left-[8%] hidden text-[11px] tracking-[.2em] text-cl sm:block">
@@ -71,7 +71,7 @@ export function Hero() {
           <motion.p {...enter(0.3)} className="lede mt-7 max-w-[40rem] text-[1.0625rem] sm:text-[1.15rem]">
             Every Ed25519 key on Stellar can be forged once quantum computers arrive.{" "}
             <span className="text-fg">QuantaVault</span> moves a Soroban treasury to{" "}
-            <span className="font-medium text-pq">ML-DSA</span> on a deadline you arm, with spend caps, a guardian veto and timelocked rotation.
+            <span className="grad-plasma font-medium">ML-DSA</span> on a deadline you arm, with spend caps, a guardian veto and timelocked rotation.
           </motion.p>
 
           <motion.div {...enter(0.42)} className="mt-9 flex flex-wrap items-center justify-center gap-3">

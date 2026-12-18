@@ -103,7 +103,7 @@ export function Policy() {
                   </div>
                 )}
                 <div className={`flex items-center gap-3 border-line px-6 py-5 md:border-b ${mode === "grace" ? "" : "md:border-b-0"}`}>
-                  <span className={`size-2 rounded-full ${mode === "grace" ? "bg-cl" : "bg-pq"}`} aria-hidden="true" />
+                  <span className={`size-2 rounded-full ${mode === "grace" ? "bg-cl" : "bg-pq shadow-[0_0_12px_var(--pq)]"}`} aria-hidden="true" />
                   <div>
                     <p className={`text-lg font-semibold ${mode === "grace" ? "text-cl" : "text-pq"}`}>{mode === "grace" ? "Grace" : "Strict"}</p>
                     <p className="text-xs text-muted">{mode === "grace" ? "before deadline" : "after deadline"}</p>

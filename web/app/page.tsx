@@ -3,6 +3,7 @@ import { Footer } from "@/components/site/footer";
 import { Hero } from "@/components/site/hero";
 import { Lifecycle } from "@/components/site/lifecycle";
 import { Nav } from "@/components/site/nav";
+import { PhotoBand } from "@/components/site/photo-band";
 import { Passport } from "@/components/site/passport";
 import { Policy } from "@/components/site/policy";
 import { Proof } from "@/components/site/proof";
@@ -15,10 +16,12 @@ export default function Home() {
       <Nav />
       <main id="main" tabIndex={-1} className="outline-none">
         <Hero />
+        <PhotoBand />
         <Threat />
-        <div className="paper"><Policy /></div>
+        <Policy />
         <Console />
-        <div className="paper border-t border-line"><Lifecycle /><Proof /></div>
+        <Lifecycle />
+        <Proof />
         <Passport />
       </main>
       <Footer />
