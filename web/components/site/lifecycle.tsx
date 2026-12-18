@@ -35,14 +35,14 @@ export function Lifecycle() {
       <ol ref={ref} className="relative mt-16 grid gap-6 pl-12 lg:gap-4 lg:pl-0">
         <span className="absolute bottom-3 left-[17px] top-3 w-px bg-line lg:left-1/2" aria-hidden="true" />
         <motion.span style={{ scaleY: reduce ? 1 : progress }}
-          className="absolute bottom-3 left-[17px] top-3 w-[2px] origin-top -translate-x-[0.5px] bg-gradient-to-b from-cl via-pq to-violet shadow-[0_0_16px_rgba(127,230,255,.7)] lg:left-1/2" aria-hidden="true" />
+          className="absolute bottom-3 left-[17px] top-3 w-[2px] origin-top -translate-x-[0.5px] bg-gradient-to-b from-cl via-pq to-violet lg:left-1/2" aria-hidden="true" />
         {chapters.map((c, i) => {
           const right = i % 2 === 1;
           const glow = c.tone === "cl" ? "var(--cl)" : c.tone === "pq" ? "var(--pq)" : "var(--violet)";
           return (
             <Reveal as="li" key={c.title} y={16} className="relative lg:grid lg:grid-cols-2 lg:gap-20">
               <span className="absolute -left-12 top-7 grid size-[35px] place-items-center rounded-full border bg-ink lg:left-1/2 lg:-translate-x-1/2"
-                style={{ borderColor: glow, boxShadow: `0 0 0 5px var(--ink), 0 0 26px -2px ${glow}`, color: glow }}>
+                style={{ borderColor: glow, boxShadow: `0 0 0 5px var(--ink)`, color: glow }}>
                 <span className="mono text-[12px] font-semibold">{String(i + 1).padStart(2, "0")}</span>
               </span>
               <span className={`absolute top-[45px] hidden h-px w-14 lg:block ${right ? "left-[calc(50%+18px)]" : "right-[calc(50%+18px)]"}`}
@@ -67,7 +67,7 @@ export function Lifecycle() {
                     return (
                       <li key={s}>
                         {r.tx ? (
-                          <a href={txHref(r.tx)} target="_blank" rel="noopener noreferrer" className={`${cls} hover:bg-white/5`} title={r.claim}>
+                          <a href={txHref(r.tx)} target="_blank" rel="noopener noreferrer" className={`${cls} hover:bg-fg/5`} title={r.claim}>
                             {content}<Icon name="external" className="size-3 text-muted" /><span className="sr-only"> step {s} transaction (opens in a new tab)</span>
                           </a>
                         ) : (

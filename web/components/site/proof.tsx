@@ -34,7 +34,7 @@ export function Proof() {
               <div className="relative z-10 rounded-xl border border-white/15 bg-[#070a12]/75 p-4 backdrop-blur-md">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2.5">
-                    <span className="grid size-9 place-items-center rounded-lg bg-gradient-to-br from-pq to-violet text-[#04121a] shadow-[0_0_24px_-4px_var(--pq)]"><Icon name="logo" className="size-[18px]" /></span>
+                    <span className="grid size-9 place-items-center rounded-lg bg-gradient-to-br from-pq to-violet text-[#04121a]"><Icon name="logo" className="size-[18px]" /></span>
                     <span><span className="block text-sm font-semibold text-white">quanta-vault</span><span className="mono text-[10px] tracking-widest text-white/60">SOROBAN CONTRACT</span></span>
                   </span>
                   <span className="mono flex items-center gap-1.5 rounded-full bg-pass/15 px-2 py-0.5 text-[10px] text-pass"><span className="size-1.5 rounded-full bg-pass" />DEPLOYED</span>
@@ -72,13 +72,13 @@ export function Proof() {
         </Reveal>
 
         <Reveal className="lg:col-span-8" delay={0.08}>
-          <div className="panel beam overflow-hidden shadow-[0_0_120px_-40px_rgba(165,148,255,.4)]">
+          <div className="panel overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
               <div role="tablist" aria-label="Filter receipts" className="flex gap-1 rounded-xl border border-line bg-ink-2 p-1">
                 {tabs.map(([k, l, n]) => (
                   <button key={k} role="tab" aria-selected={filter === k} aria-controls="ledger" onClick={() => setFilter(k)}
                     className={`relative rounded-lg px-3 py-1.5 text-sm transition ${filter === k ? "text-fg" : "text-muted hover:text-fg"}`}>
-                    {filter === k && <motion.span layoutId="ledger-tab" className="absolute inset-0 rounded-lg bg-white/[.07] ring-1 ring-line-2" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
+                    {filter === k && <motion.span layoutId="ledger-tab" className="absolute inset-0 rounded-lg bg-fg/[.07] ring-1 ring-line-2" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
                     <span className="relative">{l} <span className="mono text-xs text-faint">{n}</span></span>
                   </button>
                 ))}

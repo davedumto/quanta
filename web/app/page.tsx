@@ -16,10 +16,9 @@ export default function Home() {
       <main id="main" tabIndex={-1} className="outline-none">
         <Hero />
         <Threat />
-        <Policy />
+        <div className="paper"><Policy /></div>
         <Console />
-        <Lifecycle />
-        <Proof />
+        <div className="paper border-t border-line"><Lifecycle /><Proof /></div>
         <Passport />
       </main>
       <Footer />
