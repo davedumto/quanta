@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 /**
  * A wall of public-key hex, as it sits on the ledger forever. A quantum scan beam
- * sweeps across; characters it touches flare amber, flip, and cool back down.
+ * sweeps across; characters that it or the pointer touches flare amber, flip, and cool back down.
  */
 const HEX = "0123456789abcdef";
 
@@ -19,6 +19,7 @@ export function HexWall({ className = "" }: { className?: string }) {
     const font = getComputedStyle(document.documentElement).getPropertyValue("--font-geist-mono") || "monospace";
 
     const CW = 11, CH = 17;
+    let px = -1e4, py = -1e4; // pointer, in canvas pixels
     let cols = 0, rows = 0, w = 0, h = 0, dpr = 1;
     let chars: string[] = [];
     let heat = new Float32Array(0);
@@ -47,6 +48,8 @@ export function HexWall({ className = "" }: { className?: string }) {
           const i = r * cols + c;
           const x = c * CW, y = r * CH;
           const d = Math.abs(x - beam);
+          const near = (x - px) ** 2 + (y - py) ** 2 < 8100; // within 90px of the pointer
+          if (near && !reduce && Math.random() < 0.12) { heat[i] = 1; chars[i] = HEX[(Math.random() * 16) | 0]; }
           if (d < 14 && !reduce && Math.random() < 0.5) { heat[i] = 1; chars[i] = HEX[(Math.random() * 16) | 0]; }
           const k = heat[i];
           heat[i] = Math.max(0, k - 0.008);
@@ -79,12 +82,14 @@ export function HexWall({ className = "" }: { className?: string }) {
     }
     const start = () => { if (running || reduce || !visible || document.hidden) return; running = true; last = performance.now(); raf = requestAnimationFrame(frame); };
     const stop = () => { running = false; cancelAnimationFrame(raf); };
+    const onMove = (e: PointerEvent) => { const r = canvas!.getBoundingClientRect(); px = e.clientX - r.left; py = e.clientY - r.top; };
+    window.addEventListener("pointermove", onMove, { passive: true });
     const ro = new ResizeObserver(resize); ro.observe(canvas);
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) start(); else stop(); }); io.observe(canvas);
     const onVis = () => (document.hidden ? stop() : start());
     document.addEventListener("visibilitychange", onVis);
     resize(); start();
-    return () => { stop(); ro.disconnect(); io.disconnect(); document.removeEventListener("visibilitychange", onVis); };
+    return () => { stop(); window.removeEventListener("pointermove", onMove); ro.disconnect(); io.disconnect(); document.removeEventListener("visibilitychange", onVis); };
   }, []);
 
   return <canvas ref={ref} className={className} aria-hidden="true" />;

@@ -25,10 +25,10 @@ assert.match(html, /QuantaVault \| Post-quantum custody for Stellar treasuries/)
 const headline = html.match(/<h1(?:\s[^>]*)?>(.*?)<\/h1>/s);
 assert.ok(headline, "Expected a single top-level heading");
 assert.equal(headline[1].replace(/<!--.*?-->/gs, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(), "Treasuries outlive their keys.");
-for (const id of ["threat", "policy", "console", "lifecycle", "proof", "passport"]) assert.match(html, new RegExp(`id="${id}"`));
-assert.match(html, /Simulate spend\(\)/);
-assert.match(html, /No wallet, keys, signing or broadcast/);
-assert.match(html, /Check bundled sample/);
+for (const id of ["threat", "vault", "proof"]) assert.match(html, new RegExp(`id="${id}"`));
+assert.match(html, /Sign it/);
+assert.match(html, /No wallet, and nothing is sent/);
+assert.match(html, /role="slider"/);
 
 const headers = page.headers.get("content-security-policy") ?? "";
 assert.match(headers, /connect-src 'self'/, "Use the production start command for this check");

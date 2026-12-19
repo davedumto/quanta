@@ -38,7 +38,7 @@ export function Hero() {
               <span className="text-pq">ML-DSA</span> on a deadline you arm, with spend caps, a guardian veto and timelocked rotation.
             </motion.p>
             <motion.div {...enter(0.46)} className="mt-8 flex flex-wrap items-center gap-3">
-              <a href="#console" className="btn btn-glow">Cross the deadline <Icon name="arrow" /></a>
+              <a href="#vault" className="btn btn-glow">Cross the deadline <Icon name="arrow" /></a>
               <a href="#proof" className="btn btn-ghost">{evidenceStats.onChain} Testnet receipts</a>
             </motion.div>
           </div>
