@@ -10,11 +10,8 @@ const blade = [0.22, 1, 0.36, 1] as const;
 
 const links = [
   { href: "#threat", label: "Threat" },
-  { href: "#policy", label: "Policy" },
-  { href: "#console", label: "Console" },
-  { href: "#lifecycle", label: "Lifecycle" },
+  { href: "#vault", label: "Vault" },
   { href: "#proof", label: "Proof" },
-  { href: "#passport", label: "Passport" },
 ];
 
 export function Nav() {
@@ -102,7 +99,7 @@ export function Nav() {
             aria-label="Source code on GitHub (opens in a new tab)">
             <Icon name="github" className="size-4" />
           </a>
-          <a href="#console" className="btn btn-primary !h-9 !px-4 !text-[13px]">Launch console</a>
+          <a href="#vault" className="btn btn-primary !h-9 !px-4 !text-[13px]">Try the vault</a>
           <button type="button" className="relative inline-flex size-10 items-center justify-center rounded-full border border-line text-fg lg:hidden"
             aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen((v) => !v)}>
             <motion.span className="absolute h-px w-4 bg-current" aria-hidden="true"
@@ -142,12 +139,12 @@ export function Nav() {
                 ))}
               </motion.ul>
               <div className="space-y-3">
-                <motion.a href="#console" onClick={() => setOpen(false)}
+                <motion.a href="#vault" onClick={() => setOpen(false)}
                   initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.45, duration: 0.6, ease: blade } }} exit={{ opacity: 0 }}
                   className="flex items-center justify-between rounded-2xl border border-dashed border-line-2 p-5">
                   <span>
                     <span className="flex items-center gap-2 text-sm text-muted"><span className="beacon" aria-hidden="true" />Testnet · Protocol 30</span>
-                    <span className="text-lg font-medium">Open the console</span>
+                    <span className="text-lg font-medium">Try the vault</span>
                   </span>
                   <Icon name="arrow" className="size-5 text-pq" />
                 </motion.a>

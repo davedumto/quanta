@@ -10,7 +10,7 @@
     "build": "next build --webpack",
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/rehearsal.test.ts tests/passport.test.ts tests/presentation.test.ts tests/policy.test.ts",
+    "test": "node --test tests/rehearsal.test.ts tests/passport.test.ts tests/presentation.test.ts tests/policy.test.ts tests/attempt.test.ts",
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
