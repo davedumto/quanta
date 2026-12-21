@@ -1,12 +1,9 @@
-import { Console } from "@/components/site/console";
 import { Footer } from "@/components/site/footer";
 import { Hero } from "@/components/site/hero";
-import { Lifecycle } from "@/components/site/lifecycle";
 import { Nav } from "@/components/site/nav";
-import { Passport } from "@/components/site/passport";
-import { Policy } from "@/components/site/policy";
 import { Proof } from "@/components/site/proof";
 import { Threat } from "@/components/site/threat";
+import { Vault } from "@/components/site/vault";
 
 export default function Home() {
   return (
@@ -16,11 +13,8 @@ export default function Home() {
       <main id="main" tabIndex={-1} className="outline-none">
         <Hero />
         <Threat />
-        <Policy />
-        <Console />
-        <Lifecycle />
+        <Vault />
         <Proof />
-        <Passport />
       </main>
       <Footer />
     </>
