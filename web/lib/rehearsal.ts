@@ -35,10 +35,11 @@ export type ReplayResult = Readonly<{
 }>;
 
 export const DEMO_PAYOUT_CAP = 100_000_000;
-export const TESTNET_RUN_DATE = "2026-12-14";
+export const TESTNET_RUN_DATE = "2026-12-16";
 export const EVIDENCE_SOURCE_REVISION = "99d1c1ccc5ea80a72a5838f4a804dbd0be54d732";
-export const EVIDENCE_SOURCE_URL = "https://github.com/davedumto/quanta/blob/" + EVIDENCE_SOURCE_REVISION + "/EVIDENCE.md";
-export const PASSPORT_TX = "3c199b780cbba9da8469d6afe50461ec968c16922658d6370b8faa63ef436d57";
+export const EVIDENCE_REVISION = "128b2d42b65a41118a10ef1a7bf8514859e432b3";
+export const EVIDENCE_SOURCE_URL = "https://github.com/davedumto/quanta/blob/" + EVIDENCE_REVISION + "/EVIDENCE.md";
+export const PASSPORT_TX = "f14403e639ba0beb51f68a14c27c53917ce3d8304dcb77fd21cb92c0be4e5ad8";
 const EXPLORER = "https://stellar.expert/explorer/testnet/tx/";
 export const SIGNATURE_LABEL = { ed25519: "Ed25519", "ml-dsa-65": "ML-DSA-65" } as const;
 
@@ -50,7 +51,7 @@ export const scenarios: readonly Scenario[] = Object.freeze(([
     mode: "grace", amountStroops: 10_000_000, preset: "ed25519",
     receipt: {
       caseId: "grace", signature: "ed25519", expectation: "accepted", step: "4",
-      hash: "f53f8865776be8d07f4e2d405a20b3b83d6ab3592082bcbf9bc1aaf668ad6b20",
+      hash: "a95fb831fcbdaa659fc5a885fbfe41f8401e6fa1492ce19d54fba2d2ea6908a2",
       title: "Classical key accepted before the deadline",
     },
   },
@@ -61,7 +62,7 @@ export const scenarios: readonly Scenario[] = Object.freeze(([
     mode: "strict", amountStroops: 10_000_000, preset: "ed25519",
     receipt: {
       caseId: "cutover", signature: "ed25519", expectation: "rejected", step: "9",
-      hash: "506a03614433ef9eacebe566bf4f4ef776187457310452bf180d303f5c994a91",
+      hash: "5b0c6ab728950052aa6bac85f4ce23f5d1759d589051de4f34c1155518308793",
       title: "Classical key rejected after the deadline",
     },
   },
@@ -72,7 +73,7 @@ export const scenarios: readonly Scenario[] = Object.freeze(([
     mode: "strict", amountStroops: 5_000_000, preset: "ml-dsa-65",
     receipt: {
       caseId: "recover", signature: "ml-dsa-65", expectation: "accepted", step: "10",
-      hash: "32962911c48d0d434d496334fd33a22161b1680e0a25bb91d8b4c941a08cc584",
+      hash: "4112e466a078cacce99ac8fce6084bd9c6065f7bd4c1a43fd019a03fcb2d4bf1",
       title: "Post-quantum key accepted in Strict mode",
     },
   },
