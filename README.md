@@ -27,6 +27,26 @@ make test
 make demo    # deploys to testnet, runs the full scenario, prints every tx hash
 ```
 
+## Status: built and not built
+
+Status at the scope freeze. "Built" means it exists in the repository and, for contract paths, appears in the testnet run in [EVIDENCE.md](EVIDENCE.md). Anything not signed live in the browser is a recording of the terminal run.
+
+| Item | Status | Notes |
+|------|--------|-------|
+| Vault contract: caps, Grace and Strict modes, deadline arming | Built | Tested; testnet transactions in EVIDENCE.md |
+| Guardian-required over-limit spends (`set_guardian`) | Built | Over-limit spends need the guardian's ML-DSA slot |
+| ML-DSA-44, -65 and -87 key slots | Built (contract) | Each size has an on-chain spend in EVIDENCE.md |
+| Key rotation with timelock | Built (contract) | Fixed 60-second timelock in the contract; the demo run exercises initiate, cancel and complete |
+| Passport anchoring and verification | Built | `anchor_passport` plus `tools/verify-passport.mjs` |
+| `make demo` terminal scenario | Built | Re-run and evidence regeneration are tracked separately |
+| Web app: create a pot, fund it, invite a guardian | Built | Testnet only; keys are throwaway |
+| Live in-browser ML-DSA-65 signing for over-limit payments | Built | The guardian signs on their own device; ML-DSA-44 and -87 are not signed in the browser |
+| Quantum posture dashboard | Not built | |
+| 44 to 65 to 87 agility step-up as an app flow | Not built | The contract accepts all three sizes; there is no step-up flow in the app |
+| Guardian-change timelock | Not built | `set_guardian` takes effect immediately when owner and guardian both authorise it |
+| Recovery flows (threat-model G3, G4, G6) | Not built | Needs contract paths that do not exist yet |
+| Demo video | Not built | Tracked in a separate issue |
+
 ## Make targets
 
 | Target  | What it does |
