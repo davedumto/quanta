@@ -5,6 +5,9 @@ export type TokenSymbol = "XLM" | "USDC";
 
 export const TOKEN_DECIMALS = 7;
 
+/** One school-fee payment: 15 units of either testnet token (7 decimals). The single source for this figure. */
+export const SCHOOL_FEES_UNITS = BigInt(150000000);
+
 /**
  * Formats integer base units as a decimal string using the token's decimals.
  * No floating point is used, so large values stay exact.
