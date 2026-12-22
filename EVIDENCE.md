@@ -1,41 +1,48 @@
 # QuantaVault Demo Evidence — P0b
 
-Generated: 2026-12-15T19:48:24.820Z
+Generated: 2026-12-22T15:34:47.158Z
 Network: testnet (Stellar Protocol 30 "Bell")
-Vault contract: CAJBD4JESH4HZOPVBKAG5CE2HNG45HMEY7TDEARJRA3J7KUCEMSHT3K7
+Vault contract: CAI75OQGGB6KNVXKOBDIHQYKJN2K4KCSSIOVKPZEOOE3SBIEDNAPHF3G
 
 > ⚠ TESTNET ONLY — NOT FOR PRODUCTION USE
 
 | Claim (README section) | Outcome | Contract/Tx | Explorer link | Step # (§11) |
 |------------------------|---------|-------------|---------------|--------------|
 | TESTNET ONLY banner | PASS — banner printed | — | — | step 0 |
-| deploy vault WASM | contract=CAJBD4JESH4HZOPVBKAG5CE2HNG45HMEY7TDEARJRA3J7KUCEMSHT3K7 | 58e98e132f95f7847a9bfae9bf8809e4a0d17fb8aac64002c39f6d0a7b72c798 | https://stellar.expert/explorer/testnet/tx/58e98e132f95f7847a9bfae9bf8809e4a0d17fb8aac64002c39f6d0a7b72c798 | step 3a |
-| initialize vault (owner=guardian=admin for demo) | PASS | a7d2f7ee488b5461517fef215191ec6374e10ed1c675a030bec63123796a4b6f | https://stellar.expert/explorer/testnet/tx/a7d2f7ee488b5461517fef215191ec6374e10ed1c675a030bec63123796a4b6f | step 3b |
-| fund vault 50 XLM | PASS | f5f7977049fbf6784a37b3b993b3f67883753703b5a0e43ba5f98c4e92d0cc8d | https://stellar.expert/explorer/testnet/tx/f5f7977049fbf6784a37b3b993b3f67883753703b5a0e43ba5f98c4e92d0cc8d | step 3c |
+| deploy vault WASM | contract=CAI75OQGGB6KNVXKOBDIHQYKJN2K4KCSSIOVKPZEOOE3SBIEDNAPHF3G | 9b66efe3dbe14d4a84f85283f35f2d6ff7e7cd1c28fbdfbed3ebf040f3c58e1a | https://stellar.expert/explorer/testnet/tx/9b66efe3dbe14d4a84f85283f35f2d6ff7e7cd1c28fbdfbed3ebf040f3c58e1a | step 3a |
+| initialize vault (owner=guardian=admin for demo) | PASS | ac12ad38f8c3d273e208072f6706ff4144512df8e6c3945c514b9693f921163f | https://stellar.expert/explorer/testnet/tx/ac12ad38f8c3d273e208072f6706ff4144512df8e6c3945c514b9693f921163f | step 3b |
+| fund vault 50 XLM | PASS | e9e57843189326b165993fb81814f9d4a5716b972f7c3b972b94095c4ffda734 | https://stellar.expert/explorer/testnet/tx/e9e57843189326b165993fb81814f9d4a5716b972f7c3b972b94095c4ffda734 | step 3c |
+| set_guardian (registers ML-DSA-65 slot 1 as guardian slot) | PASS | 65917f7e84ff047703e5c47657f54391d38106a2a1dca9dbf396423aae848e0d | https://stellar.expert/explorer/testnet/tx/65917f7e84ff047703e5c47657f54391d38106a2a1dca9dbf396423aae848e0d | step 3d |
 | drill: ops key alone on OverCap | TRAP Unauthorized (expected) | — | — | step 1 |
-| trap-vault deploy | contract=CA4FDPRXSAOOOTGLCITS6NFH3ZF22QEYFQXWB5TURZRBK5D5YY2F3OS2 | 3d87ce58da2739d7663c0fb4251b7ae7a44dd28ce0177bc7626845d14eb93b88 | https://stellar.expert/explorer/testnet/tx/3d87ce58da2739d7663c0fb4251b7ae7a44dd28ce0177bc7626845d14eb93b88 | step 1b-deploy |
-| trap-vault initialize (owner=ADMIN, guardian=GUARDIAN separate) | PASS | a9005d4f57d7349932d369913baa7d8e56dfe9f6af27424a3f6cb07d057d7c27 | https://stellar.expert/explorer/testnet/tx/a9005d4f57d7349932d369913baa7d8e56dfe9f6af27424a3f6cb07d057d7c27 | step 1b-init |
-| set_caps both owner+guardian auth (D5 two-person success) | PASS on-chain (both auth entries signed) | 1f3112e90055966b9d03b4e474547849392a688fca475a4f83c7b967d9b171f9 | https://stellar.expert/explorer/testnet/tx/1f3112e90055966b9d03b4e474547849392a688fca475a4f83c7b967d9b171f9 | step 1b-success |
-| set_caps owner-only on trap-vault-2 (guardian=GCVEVMJI... absent) | TRAP on-chain (guardian auth absent → D5): on-chain FAILED: AAAAAAAAGWP/////AAAAAQAAAAAAAAAY/////gAAAAA= | f0c0fb950e17bb35b3ad096956e0ff06d4314ce9fce12c851dc801f3f060f128 | https://stellar.expert/explorer/testnet/tx/f0c0fb950e17bb35b3ad096956e0ff06d4314ce9fce12c851dc801f3f060f128 | step 1b-trap |
-| initiate_rotation (hostile) | PASS | 1de11052f06d02c4a05db3bafa98682b1e72cf32cf00b7bb85c3f734394dd966 | https://stellar.expert/explorer/testnet/tx/1de11052f06d02c4a05db3bafa98682b1e72cf32cf00b7bb85c3f734394dd966 | step 2a |
-| guardian cancel_rotation | PASS rotation_cancelled | d33421658c7a9f65aef54fc699c388069637a19cbedadd0ec07e49b39b5145e9 | https://stellar.expert/explorer/testnet/tx/d33421658c7a9f65aef54fc699c388069637a19cbedadd0ec07e49b39b5145e9 | step 2b |
-| UnderCap Grace spend (Ed25519) | PASS | acb0a622e0ec904d310802980e8a8735bd53fa0099b786608dd22bbfc7e97b2f | https://stellar.expert/explorer/testnet/tx/acb0a622e0ec904d310802980e8a8735bd53fa0099b786608dd22bbfc7e97b2f | step 4 |
+| trap-vault deploy | contract=CAH3QP7HHJQ2TJQEAAUC4WCBLL7SVHPTGD2LDU525TAJFF7UY77CDDKS | 28c73ea9d2e0595f9a32f7ebfca65cba3cfed8c7c817b02e7305e56d171f13bc | https://stellar.expert/explorer/testnet/tx/28c73ea9d2e0595f9a32f7ebfca65cba3cfed8c7c817b02e7305e56d171f13bc | step 1b-deploy |
+| trap-vault initialize (owner=ADMIN, guardian=GUARDIAN separate) | PASS | 8e28b39e4d1ac7e3e9f8840084499e9f1da9bab24975cbc0ad2738020049bbe4 | https://stellar.expert/explorer/testnet/tx/8e28b39e4d1ac7e3e9f8840084499e9f1da9bab24975cbc0ad2738020049bbe4 | step 1b-init |
+| set_caps both owner+guardian auth (D5 two-person success) | PASS on-chain (both auth entries signed) | cd92e04a96eb2eafd1ac87844e4aed3a01ab32561533ee201f92f6f19fd4fb69 | https://stellar.expert/explorer/testnet/tx/cd92e04a96eb2eafd1ac87844e4aed3a01ab32561533ee201f92f6f19fd4fb69 | step 1b-success |
+| set_caps owner-only on trap-vault-2 (guardian=GDR45L5P... absent) | TRAP on-chain (guardian auth absent → D5): on-chain FAILED: AAAAAAAAGWT/////AAAAAQAAAAAAAAAY/////gAAAAA= | 16a356f5df95817b657c3ad09c65386c7ccb74feb81721b9412a7dbacbcfeb72 | https://stellar.expert/explorer/testnet/tx/16a356f5df95817b657c3ad09c65386c7ccb74feb81721b9412a7dbacbcfeb72 | step 1b-trap |
+| initiate_rotation (hostile) | PASS | bef475295eb04f78638b7507a80d33a68f3489440f3df9bcdfdc0ab0354bb3a0 | https://stellar.expert/explorer/testnet/tx/bef475295eb04f78638b7507a80d33a68f3489440f3df9bcdfdc0ab0354bb3a0 | step 2a |
+| guardian cancel_rotation | PASS rotation_cancelled | e7f97de5a2f93786e559b8a2a01a85a30d6698bb6405581de5425d7ebfa6961f | https://stellar.expert/explorer/testnet/tx/e7f97de5a2f93786e559b8a2a01a85a30d6698bb6405581de5425d7ebfa6961f | step 2b |
+| UnderCap Grace spend (Ed25519) | PASS | a7ac94a63277627d50ec84652d301966daa4cf9a0d17435cbcc1c6c9a2056e53 | https://stellar.expert/explorer/testnet/tx/a7ac94a63277627d50ec84652d301966daa4cf9a0d17435cbcc1c6c9a2056e53 | step 4 |
 | OverCap without pq_sig | TRAP Unauthorized (expected) | — | — | step 5 |
-| OverCap with pq_sig tier65 (ML-DSA slot=1, Ed25519 slot=0) | PASS — owner_ed_sig(slot 0) + ml_sig(slot 1) | 39e9622d35f1b13b124c7c014c5493442ec369cc96f33e574fadee1ed2fc4d3d | https://stellar.expert/explorer/testnet/tx/39e9622d35f1b13b124c7c014c5493442ec369cc96f33e574fadee1ed2fc4d3d | step 6 |
+| OverCap with pq_sig tier65 (ML-DSA slot=1, Ed25519 slot=0) | PASS — owner_ed_sig(slot 0) + ml_sig(slot 1) | 4d023bed44ee96346ac7cd5ce0c2ed5a655b87ea64e884241a3e73cf04acee39 | https://stellar.expert/explorer/testnet/tx/4d023bed44ee96346ac7cd5ce0c2ed5a655b87ea64e884241a3e73cf04acee39 | step 6 |
 | OverCap breaking period cap | TRAP CapExceeded (expected) | — | — | step 6b |
-| add ML-DSA-44 key slot (id=2, pk_size=1312B) | PASS | 629f7d80cee6bfe44739f8d7dd7d44cdb01eaa53be13c0120011c73c1590056e | https://stellar.expert/explorer/testnet/tx/629f7d80cee6bfe44739f8d7dd7d44cdb01eaa53be13c0120011c73c1590056e | step 7a |
-| add ML-DSA-87 key slot (id=3, pk_size=2592B) | PASS | a2416c835feb38cbfb50de37b6b6b569ad44ca9d28a8aa58c677573f407a3071 | https://stellar.expert/explorer/testnet/tx/a2416c835feb38cbfb50de37b6b6b569ad44ca9d28a8aa58c677573f407a3071 | step 7b |
-| arm_deadline t_s=1797363933 (ledger_close=1797363858+60+15; production: ≧7 days) | PASS | f5042e144f6235a8714c5dd7977c409dadb0685dedfa305d22e450f26ab847d0 | https://stellar.expert/explorer/testnet/tx/f5042e144f6235a8714c5dd7977c409dadb0685dedfa305d22e450f26ab847d0 | step 7c |
-| under-cap Strict spend with ML-DSA-44 (slot=2) | PASS — ML-DSA-44 satisfies Strict spend | 9bdcdb60f8a43971d6a620f7066d3a2d4ee694fdf249cf6d8fdb91943f79e9c9 | https://stellar.expert/explorer/testnet/tx/9bdcdb60f8a43971d6a620f7066d3a2d4ee694fdf249cf6d8fdb91943f79e9c9 | step 7d |
-| under-cap Strict spend with ML-DSA-87 (slot=3) | PASS — ML-DSA-87 satisfies Strict spend | ca1b8542becbf04258cdf7cfb53b416a4e79f210d8b6fe3fbc3042f340788108 | https://stellar.expert/explorer/testnet/tx/ca1b8542becbf04258cdf7cfb53b416a4e79f210d8b6fe3fbc3042f340788108 | step 7e |
-| arm_deadline past (deadline beats — vault in Strict mode) | PASS — arm at step 7c, deadline passed, Strict mode active | f5042e144f6235a8714c5dd7977c409dadb0685dedfa305d22e450f26ab847d0 | https://stellar.expert/explorer/testnet/tx/f5042e144f6235a8714c5dd7977c409dadb0685dedfa305d22e450f26ab847d0 | step 8 |
-| post-deadline Ed25519-alone rejected (Strict mode) [on-chain trap] | TRAP FAILED on-chain (expected — Ed25519 alone rejected in Strict mode) | created_at: 1797363983 | sim_diag: HostError: Error(WasmVm, InvalidAction) | diag: HostError: Error(WasmVm, InvalidAction) | 0957b8e529825c5dfa58f163e859aab5170aac6bc35e9fcc74500454835dc3c6 | https://stellar.expert/explorer/testnet/tx/0957b8e529825c5dfa58f163e859aab5170aac6bc35e9fcc74500454835dc3c6 | step 9 |
-| post-deadline ML-DSA-65 spend succeeds (Strict mode, slot=1) | PASS — ML-DSA-65 satisfies Strict spend | 8e62d72549ea513f0d763415e384dc914fa368182bf8c0b9f1a30e4d687e331d | https://stellar.expert/explorer/testnet/tx/8e62d72549ea513f0d763415e384dc914fa368182bf8c0b9f1a30e4d687e331d | step 10 |
-| anchor_passport (SHA-256 of canonical passport JSON) | PASS — digest 0bc06c926959d7a3... anchored on-chain | 0472f7eaf4e27ca80cfa1bd34439c0d1689b1a6189fec47f3a3e22cec908c755 | https://stellar.expert/explorer/testnet/tx/0472f7eaf4e27ca80cfa1bd34439c0d1689b1a6189fec47f3a3e22cec908c755 | step 12 |
-| add second ML-DSA-65 slot (id=4) | PASS | c6fbdbeab0202ba5f39ee9ce5f0a9896caa7800f496b51489e0ee86e06dc63dc | https://stellar.expert/explorer/testnet/tx/c6fbdbeab0202ba5f39ee9ce5f0a9896caa7800f496b51489e0ee86e06dc63dc | step 11a |
-| initiate_rotation | PASS | 061b7af5df094830dd4fc8915113e1af2d65814a7ee1ac53f04685fcae83ab79 | https://stellar.expert/explorer/testnet/tx/061b7af5df094830dd4fc8915113e1af2d65814a7ee1ac53f04685fcae83ab79 | step 11b |
+| add ML-DSA-44 key slot (id=2, pk_size=1312B) | PASS | a77eec6ea3c2bed6f987d3efc8a0b9c82ae4108a7c43785ae2afcdc533218471 | https://stellar.expert/explorer/testnet/tx/a77eec6ea3c2bed6f987d3efc8a0b9c82ae4108a7c43785ae2afcdc533218471 | step 7a |
+| add ML-DSA-87 key slot (id=3, pk_size=2592B) | PASS | 4b7b6e4e378c93a432262625ce120faa5eb6abe6a39454ba720f6591fdfc211d | https://stellar.expert/explorer/testnet/tx/4b7b6e4e378c93a432262625ce120faa5eb6abe6a39454ba720f6591fdfc211d | step 7b |
+| arm_deadline t_s=1797953552 (ledger_close=1797953477+60+15; production: ≧7 days) | PASS | 7f51f97b818fb423140aab098b23c795fd5a349b435ec43326c86d29f2e3dc0d | https://stellar.expert/explorer/testnet/tx/7f51f97b818fb423140aab098b23c795fd5a349b435ec43326c86d29f2e3dc0d | step 7c |
+| under-cap Strict spend with ML-DSA-44 (slot=2) | PASS — ML-DSA-44 satisfies Strict spend | 88a3705a4bb223688773ddc00470b15a3c51596bc18800e0f5c8da26ae1635e9 | https://stellar.expert/explorer/testnet/tx/88a3705a4bb223688773ddc00470b15a3c51596bc18800e0f5c8da26ae1635e9 | step 7d |
+| under-cap Strict spend with ML-DSA-87 (slot=3) | PASS — ML-DSA-87 satisfies Strict spend | 063ea860c351e3e03b8dc31d62643a96332aa49848c3d9f5194c82347751125b | https://stellar.expert/explorer/testnet/tx/063ea860c351e3e03b8dc31d62643a96332aa49848c3d9f5194c82347751125b | step 7e |
+| arm_deadline past (deadline beats — vault in Strict mode) | PASS — arm at step 7c, deadline passed, Strict mode active | 7f51f97b818fb423140aab098b23c795fd5a349b435ec43326c86d29f2e3dc0d | https://stellar.expert/explorer/testnet/tx/7f51f97b818fb423140aab098b23c795fd5a349b435ec43326c86d29f2e3dc0d | step 8 |
+| post-deadline Ed25519-alone rejected (Strict mode) [on-chain trap] | TRAP FAILED on-chain (expected — Ed25519 alone rejected in Strict mode) | created_at: 1797953607 | sim_diag: HostError: Error(WasmVm, InvalidAction) | diag: HostError: Error(WasmVm, InvalidAction) | 5e2ec43af497194ac8c780f63f498dbb02986b30ae261818e79e09a23787f3d3 | https://stellar.expert/explorer/testnet/tx/5e2ec43af497194ac8c780f63f498dbb02986b30ae261818e79e09a23787f3d3 | step 9 |
+| post-deadline ML-DSA-65 spend succeeds (Strict mode, slot=1) | PASS — ML-DSA-65 satisfies Strict spend | 29b152517e8d40f19eadbbfb5d2df104889349b7e16249bab108f8ad557fab10 | https://stellar.expert/explorer/testnet/tx/29b152517e8d40f19eadbbfb5d2df104889349b7e16249bab108f8ad557fab10 | step 10 |
+| anchor_passport (SHA-256 of canonical passport JSON) | PASS — digest be524c0f5c39f3e3... anchored on-chain | 3ff82a599986e542c3819e19c21523a67dc66947ec89f607f8e15aac8ff58d49 | https://stellar.expert/explorer/testnet/tx/3ff82a599986e542c3819e19c21523a67dc66947ec89f607f8e15aac8ff58d49 | step 12 |
+| add second ML-DSA-65 slot (id=4) | PASS | 0c3f0f08e30ec8ed06c43853ef34cf1089a29d50bdd49f51d293fd42e3fc4a58 | https://stellar.expert/explorer/testnet/tx/0c3f0f08e30ec8ed06c43853ef34cf1089a29d50bdd49f51d293fd42e3fc4a58 | step 11a |
+| initiate_rotation | PASS | a9470a89cd87d0d1dcb0a851030e3e00c2862ee3c822e4f49ba80b31740cdd73 | https://stellar.expert/explorer/testnet/tx/a9470a89cd87d0d1dcb0a851030e3e00c2862ee3c822e4f49ba80b31740cdd73 | step 11b |
 | complete_rotation early | TRAP TooEarly (expected) | — | — | step 11c |
-| complete_rotation after timelock | PASS rotation_done | bfeeccb6a74ab9aed5de0de43b96e8e26c486ae2a7f20646c1e548950f6be37d | https://stellar.expert/explorer/testnet/tx/bfeeccb6a74ab9aed5de0de43b96e8e26c486ae2a7f20646c1e548950f6be37d | step 11d |
+| complete_rotation after timelock | PASS rotation_done | 89ec48d88d10dc7bec990155006b27d04d800a413406763ec873d41907922ca1 | https://stellar.expert/explorer/testnet/tx/89ec48d88d10dc7bec990155006b27d04d800a413406763ec873d41907922ca1 | step 11d |
+
+---
+
+# Earlier runs (kept for reference)
+
+The sections below are the earlier recorded runs. The 16 Dec run is the one the web app's recorded paths still reference. The table above is the latest full run (22 Dec 2026).
 
 ## Token-binding security patch — on-chain verification (15 Dec 2026)
 
