@@ -24,8 +24,24 @@ import {
 } from "../../../../lib/potActions";
 import { formatAmount, parseUnits, type TokenSymbol } from "../../../../lib/amounts";
 import { CopyButton, ShortIdWithCopy, formatFriendlyDate, shortId } from "../../ui";
+import {
+  ApiError,
+  approvePending as apiApprovePending,
+  createInvite,
+  errorMessage,
+  getPot,
+  markPendingExecuted,
+  registerPot,
+  reportPayment as apiReportPayment,
+  requestPending,
+  type ApiPending,
+  type ApiPotDetails,
+} from "../../../../lib/api";
 import { pollBalanceValue } from "../../../../lib/balanceRetry";
+import { balanceLoader } from "../../../../lib/useBalances";
+import { AppShell, type ShellSection } from "../../../../components/app/shell";
 import Tick from "../../../../components/Tick";
+import "../pot.css";
 import { usePrefersReducedMotion } from "../../../../components/usePrefersReducedMotion";
 import { approveSigningMessage, freshNonceAndTimestamp, inviteSigningMessage, pendingSigningMessage } from "../../../../lib/inviteMessage";
 import { buildSpendPayload, bytesToHex, hexToBytes } from "../../../../lib/payload";
@@ -34,30 +50,14 @@ import { connectViaKit, disconnectKit, signWithKit } from "../../../../lib/walle
 import { useVisiblePolling } from "../../../../lib/useVisiblePolling";
 import { addKeySlotAsOwner, setGuardianOnChain, signAuthEntryForSigner } from "../../../../lib/guardianKey";
 
-type ApiMember = { public_key: string; role: string; display_name: string; joined_at: string };
-type ApiPayment = {
-  tx_hash: string; kind: string; amount_units: string; token: TokenSymbol;
-  from_address: string; to_address: string | null; purpose: string | null;
-  funded_by_name: string | null; ledger: number; confirmed_at: string;
-};
-type ApiInvite = { role: string; created_at: string; expires_at: string; status: string };
-type ApiPending = {
-  id: string; amount_units: string; token: TokenSymbol; purpose: string | null;
-  requested_by: string; status: string; approved_by: string | null; tx_hash: string | null; created_at: string;
-  recipient_public_key: string | null; payload_hex: string | null;
-  guardian_ml_sig_hex: string | null; guardian_ml_slot_id: number | null;
-};
-type ApiDetails = { members: ApiMember[]; invites: ApiInvite[]; payments: ApiPayment[]; pendingPayments: ApiPending[] };
-
 function AnimatedBalance({ units, token, reduced }: { units: bigint | null; token: TokenSymbol | null; reduced: boolean }) {
   // Show the reconciled value immediately: a counting tween displays
   // intermediate figures that look like different balances.
-  if (units === null) return <p className="app-pot-balance" style={{ fontSize: 40 }}>{token ? "…" : "Not available here"}</p>;
+  if (units === null) return <p className="pot-balance pot-balance-empty">{token ? "…" : "Not available here"}</p>;
   return (
     <motion.p
       key={units.toString()}
-      className="app-pot-balance"
-      style={{ fontSize: 40 }}
+      className="pot-balance"
       aria-label={formatAmount(units, token)}
       initial={reduced ? false : { opacity: 0.4 }}
       animate={{ opacity: 1 }}
@@ -89,8 +89,8 @@ function ResultNote({ title, result }: { title: string; result: ActionResult }) 
         </p>
       )}
       {result.status === "SUCCESS" && result.hash && (
-        <div className="app-status-text" style={{ marginTop: 6 }}>
-          <Tick />{" "}
+        <div className="app-status-text app-status-done">
+          <Tick />
           <a className="scene-link" href={result.explorer} target="_blank" rel="noopener noreferrer">
             View transaction on explorer
           </a>
@@ -101,6 +101,7 @@ function ResultNote({ title, result }: { title: string; result: ActionResult }) 
 }
 
 type PanelKind = "fund" | "pay" | null;
+type PotView = "overview" | "wallet" | "approvals" | "activity" | "people" | "technical";
 
 function PotPageInner() {
   const params = useParams<{ id: string }>();
@@ -123,7 +124,7 @@ function PotPageInner() {
   const [payBusy, setPayBusy] = useState(false);
   const [fundResult, setFundResult] = useState<ActionResult | null>(null);
   const [payResult, setPayResult] = useState<ActionResult | null>(null);
-  const [apiDetails, setApiDetails] = useState<ApiDetails | null>(null);
+  const [apiDetails, setApiDetails] = useState<ApiPotDetails | null>(null);
   const [inviteLinkText, setInviteLinkText] = useState<string | null>(null);
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
@@ -135,6 +136,7 @@ function PotPageInner() {
   const [setGuardianResult, setSetGuardianResult] = useState<string | null>(null);
   const [guardianRecord, setGuardianRecord] = useState<GuardianPotRecord | null>(null);
   const [pendingNotice, setPendingNotice] = useState<string | null>(null);
+  const [view, setView] = useState<PotView>("overview");
   const [pendingBusyId, setPendingBusyId] = useState<string | null>(null);
   const [updatedText, setUpdatedText] = useState<string | null>(null);
   const prevBalanceRef = useRef<bigint | null>(null);
@@ -153,17 +155,13 @@ function PotPageInner() {
     if (loaded && loaded.contractId === id) {
       // Pots created before registration existed join the index on first
       // load, so their payments can be recorded like any other pot.
-      void fetch("/api/pots", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          potId: loaded.contractId,
-          name: loaded.name ?? "Family pot",
-          token: loaded.token,
-          tokenSacId: loaded.tokenSacId,
-          createdAt: loaded.createdAt,
-          ownerPublicKey: loaded.parentPublicKey,
-        }),
+      registerPot({
+        potId: loaded.contractId,
+        name: loaded.name ?? "Family pot",
+        token: loaded.token,
+        tokenSacId: loaded.tokenSacId,
+        createdAt: loaded.createdAt,
+        ownerPublicKey: loaded.parentPublicKey,
       }).catch(() => {});
     }
     setGuardianRecord(loadGuardianPot(id));
@@ -180,20 +178,16 @@ function PotPageInner() {
 
   const refreshApiDetails = async (potId: string) => {
     try {
-      const res = await fetch(`/api/pots/${potId}`);
-      if (!res.ok) {
-        setApiDetails(null);
-        return;
-      }
-      const data = await res.json();
-      const payments: ApiPayment[] = data.payments ?? [];
-      if (prevPaymentsCountRef.current !== null && payments.length !== prevPaymentsCountRef.current) {
+      const details = await getPot(potId);
+      if (prevPaymentsCountRef.current !== null && details.payments.length !== prevPaymentsCountRef.current) {
         markUpdated();
       }
-      prevPaymentsCountRef.current = payments.length;
-      setApiDetails({ members: data.members ?? [], invites: data.invites ?? [], payments, pendingPayments: data.pendingPayments ?? [] });
-    } catch {
-      // The shared index is optional locally; chain reads still work.
+      prevPaymentsCountRef.current = details.payments.length;
+      setApiDetails(details);
+    } catch (e) {
+      // The shared index is optional locally; chain reads still work. An HTTP
+      // error (e.g. unknown pot) clears the details; a network blip keeps the last good read.
+      if (e instanceof ApiError && e.status >= 400) setApiDetails(null);
     }
   };
 
@@ -217,20 +211,14 @@ function PotPageInner() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`/api/pots/${id}`);
-        if (cancelled) return;
-        if (!res.ok) {
-          setApiDetails(null);
-          return;
-        }
-        const data = await res.json();
+        const details = await getPot(id);
         if (!cancelled) {
-          const payments: ApiPayment[] = data.payments ?? [];
-          prevPaymentsCountRef.current = payments.length;
-          setApiDetails({ members: data.members ?? [], invites: data.invites ?? [], payments, pendingPayments: data.pendingPayments ?? [] });
+          prevPaymentsCountRef.current = details.payments.length;
+          setApiDetails(details);
         }
-      } catch {
+      } catch (e) {
         // The shared index is optional locally; chain reads still work.
+        if (!cancelled && e instanceof ApiError && e.status >= 400) setApiDetails(null);
       }
     })();
     return () => {
@@ -301,6 +289,10 @@ function PotPageInner() {
     }
   };
 
+  // Anything done on this page can change the balance the pot list has cached.
+  // Clear it on the way out so the list never shows the pre-payment figure.
+  useEffect(() => () => balanceLoader.invalidateAll(), []);
+
   useEffect(() => {
     if (pot) void refreshBalance(pot);
     else if (guardianRecord)
@@ -340,12 +332,19 @@ function PotPageInner() {
 
   // Live updates: poll the index and on-chain state every 12 seconds while
   // this tab is visible (useVisiblePolling pauses when hidden).
-  useVisiblePolling(() => {
-    void refreshApiDetails(id);
-    void refreshState();
-    if (pot) void refreshBalance(pot);
-    else if (guardianRecord)
-      void refreshBalance({ contractId: id, tokenSacId: guardianRecord.tokenSacId || defaultSacForToken(guardianRecord.token) });
+  // The callback returns its promises so a slow RPC is never polled again on top
+  // of itself. (These readers keep the last good value on error, so they never
+  // reject and the hook's backoff does not engage yet.)
+  useVisiblePolling(async () => {
+    await Promise.all([
+      refreshApiDetails(id),
+      refreshState(),
+      pot
+        ? refreshBalance(pot)
+        : guardianRecord
+          ? refreshBalance({ contractId: id, tokenSacId: guardianRecord.tokenSacId || defaultSacForToken(guardianRecord.token) })
+          : undefined,
+    ]);
   }, 12000, !!id);
 
   const openPanel = (kind: Exclude<PanelKind, null>) => {
@@ -402,11 +401,7 @@ function PotPageInner() {
   const reportPayment = async (kind: "fund" | "spend", result: ActionResult, amount: bigint, purpose: string | null, fundedByName?: string | null) => {
     if (!result.hash) return;
     try {
-      await fetch("/api/payments", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ txHash: result.hash, potId: id, kind, purpose, fundedByName: fundedByName ?? null }),
-      });
+      await apiReportPayment({ txHash: result.hash, potId: id, kind, purpose, fundedByName: fundedByName ?? null });
     } catch {
       // Local activity still records the payment in this browser.
     }
@@ -424,13 +419,7 @@ function PotPageInner() {
       const { nonce, timestamp } = freshNonceAndTimestamp();
       const message = new TextEncoder().encode(inviteSigningMessage(id, nonce, timestamp));
       const signature = Buffer.from(Array.from(owner.sign(message as never))).toString("base64");
-      const res = await fetch("/api/invites", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ potId: id, nonce, timestamp, signature, role }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Invite could not be created.");
+      const data = await createInvite({ potId: id, nonce, timestamp, signature, role });
       const link = `${window.location.origin}/invite/${data.token}`;
       setInviteLinkText(link);
       try {
@@ -438,7 +427,7 @@ function PotPageInner() {
       } catch {}
       void refreshApiDetails(id);
     } catch (e) {
-      setInviteError(e instanceof Error ? e.message : "Invite could not be created.");
+      setInviteError(errorMessage(e, "Invite could not be created."));
     } finally {
       setInviteBusy(false);
     }
@@ -542,23 +531,17 @@ function PotPageInner() {
       const { nonce, timestamp } = freshNonceAndTimestamp();
       const message = Buffer.from(pendingSigningMessage(id, amount.toString(), nonce, timestamp), "utf8");
       const signature = Buffer.from(Array.from(owner.sign(message as never))).toString("base64");
-      const res = await fetch("/api/pending-payments", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          id: pendingId,
-          potId: id,
-          amountUnits: amount.toString(),
-          purpose: payPurpose.trim() || null,
-          recipientPublicKey: school.publicKey(),
-          payloadHex: bytesToHex(payload),
-          nonce,
-          timestamp,
-          signature,
-        }),
+      await requestPending({
+        id: pendingId,
+        potId: id,
+        amountUnits: amount.toString(),
+        purpose: payPurpose.trim() || null,
+        recipientPublicKey: school.publicKey(),
+        payloadHex: bytesToHex(payload),
+        nonce,
+        timestamp,
+        signature,
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Could not send this for approval.");
       // Keep the throwaway recipient secret on this device only, so the
       // account can be funded and given a USDC trustline at send time.
       try {
@@ -568,7 +551,7 @@ function PotPageInner() {
       setPanel(null);
       void refreshApiDetails(id);
     } catch (e) {
-      setPanelError(e instanceof Error ? e.message : "Could not send this for approval.");
+      setPanelError(errorMessage(e, "Could not send this for approval."));
     }
   };
 
@@ -592,23 +575,17 @@ function PotPageInner() {
       const { nonce, timestamp } = freshNonceAndTimestamp();
       const message = Buffer.from(approveSigningMessage(pending.id, nonce, timestamp), "utf8");
       const signature = Buffer.from(Array.from(guardian.sign(message as never))).toString("base64");
-      const res = await fetch(`/api/pots/${id}/pending/${pending.id}/approve`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          approverPublicKey: guardianRecord.publicKey,
-          mlSignatureHex: bytesToHex(mlSig),
-          mlSlotId: guardianRecord.slotId,
-          nonce,
-          timestamp,
-          signature,
-        }),
+      await apiApprovePending(id, pending.id, {
+        approverPublicKey: guardianRecord.publicKey,
+        mlSignatureHex: bytesToHex(mlSig),
+        mlSlotId: guardianRecord.slotId,
+        nonce,
+        timestamp,
+        signature,
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Approval failed.");
       void refreshApiDetails(id);
     } catch (e) {
-      setPendingNotice(e instanceof Error ? e.message : "Approval failed.");
+      setPendingNotice(errorMessage(e, "Approval failed."));
     } finally {
       setPendingBusyId(null);
     }
@@ -618,6 +595,7 @@ function PotPageInner() {
     if (!pot || pot.contractId !== id) return;
     setPendingBusyId(pending.id);
     setPayResult(null);
+    setView("overview"); // the receipt is shown on the overview
     try {
       if (!pending.payload_hex || !pending.guardian_ml_sig_hex || pending.guardian_ml_slot_id === null) {
         throw new Error("This payment has no guardian signature yet.");
@@ -641,11 +619,7 @@ function PotPageInner() {
       setPayResult(result);
       if (result.status === "SUCCESS" && result.hash) {
         await reportPayment("spend", result, amount, pending.purpose);
-        await fetch(`/api/pots/${id}/pending/${pending.id}/execute`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ txHash: result.hash }),
-        }).catch(() => {});
+        await markPendingExecuted(id, pending.id, result.hash).catch(() => {});
         recordActivity("Paid school fees", amount, result, pending.purpose);
         await refreshState();
         await refreshApiDetails(id);
@@ -734,13 +708,7 @@ function PotPageInner() {
       const hash = String(sent.hash || "");
       if (!hash) throw new Error("Send failed: no transaction hash returned.");
       await pollTxConfirmed(hash);
-      const report = await fetch("/api/payments", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ txHash: hash, potId: id, kind: "fund", fundedByName: `wallet ${shortId(walletAddress)}` }),
-      });
-      const reportBody = (await report.json().catch(() => ({}))) as { error?: string };
-      if (!report.ok) throw new Error(reportBody.error || "Payment could not be recorded.");
+      await apiReportPayment({ txHash: hash, potId: id, kind: "fund", fundedByName: `wallet ${shortId(walletAddress)}` });
       setWalletDoneHash(hash);
       setWalletAmount("");
       void refreshApiDetails(id);
@@ -772,18 +740,10 @@ function PotPageInner() {
           funderLabel = `wallet ${shortId(from)}`;
         }
       } catch {}
-      const res = await fetch("/api/payments", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          txHash: hash.toLowerCase(),
-          potId: id,
-          kind: "fund",
-          fundedByName: funderLabel,
-        }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(data.error || "That transaction could not be verified for this pot.");
+      await apiReportPayment(
+        { txHash: hash.toLowerCase(), potId: id, kind: "fund", fundedByName: funderLabel },
+        "That transaction could not be verified for this pot.",
+      );
       setWalletDoneHash(hash.toLowerCase());
       setManualHash("");
       setWalletAmount("");
@@ -869,6 +829,7 @@ function PotPageInner() {
     setConfirmClear(false);
     setFundResult(null);
     setPayResult(null);
+    setView("overview"); // the confirmation and the missing-keys notice are shown there
     setClearMessage(
       removed ? "Keys for this pot were removed from this browser." : "No keys for this pot were stored in this browser.",
     );
@@ -892,77 +853,85 @@ function PotPageInner() {
   const secondKeySlot = keySlots.find((slot) => slot.scheme === "MlDsa65");
   const hasKeys = !!pot && pot.contractId === id;
 
-  return (
-    <div className="demo-site app-site">
-      <div className="testnet-banner" role="status">
-        <div className="container testnet-banner-inner">
-          <span className="testnet-banner-label">TESTNET ONLY</span>
-          <span className="testnet-banner-text">Testnet only. Not audited. No real funds held.</span>
-        </div>
-      </div>
+  const pendingOpen = (apiDetails?.pendingPayments ?? []).filter((p) => p.status === "pending" || p.status === "approved").length;
+  const sectionItems: ShellSection[] = [
+    { id: "overview", label: "Overview" },
+    ...(viewerPublicKey ? [{ id: "wallet", label: "Wallet" }] : []),
+    { id: "approvals", label: "Approvals", badge: pendingOpen },
+    { id: "activity", label: "Activity" },
+    { id: "people", label: "People" },
+    ...(state ? [{ id: "technical", label: "Technical" }] : []),
+  ];
+  // A view can disappear (e.g. Wallet once this browser's keys are removed): fall back to the overview.
+  const activeView: PotView = sectionItems.some((item) => item.id === view) ? view : "overview";
 
-      <header className="site-header demo-header">
-        <div className="container header-inner">
-          <div className="wordmark">
-            <Link className="wordmark-name" href="/">QuantaVault</Link>
-            <span className="wordmark-tag">Family pot</span>
-          </div>
-          <div className="demo-header-right">
-            <span className="powered-badge">Powered by QuantaVault</span>
-            <div style={{ position: "relative" }}>
-              {!walletAddress ? (
-                <button className="btn btn-primary" type="button" disabled={walletBusy} onClick={() => void connectWallet()}>
-                  {walletBusy ? "Connecting…" : "Connect wallet"}
-                </button>
-              ) : (
-                <button
-                  className="btn"
-                  type="button"
-                  aria-haspopup="menu"
-                  aria-expanded={walletMenuOpen}
-                  onClick={() => setWalletMenuOpen((open) => !open)}
-                >
-                  <span className="mono">{shortId(walletAddress)}</span>
-                </button>
-              )}
-              {walletAddress && walletMenuOpen && (
-                <div className="app-panel" role="menu" style={{ position: "absolute", right: 0, top: "calc(100% + 8px)", zIndex: 20, minWidth: 220, marginTop: 0 }}>
-                  <p className="app-status-text mono" style={{ marginTop: 0 }}>{shortId(walletAddress)}</p>
-                  <div className="app-actions" style={{ marginTop: 0 }}>
-                    <CopyButton text={walletAddress} label="Copy address" />
-                    <button className="btn" type="button" role="menuitem" onClick={() => void disconnectWallet()}>
-                      Disconnect
-                    </button>
+  const walletControls = (
+    <div className="pot-wallet-wrap">
+                {!walletAddress ? (
+                  <button className="btn btn-primary" type="button" disabled={walletBusy} onClick={() => void connectWallet()}>
+                    {walletBusy ? "Connecting…" : "Connect wallet"}
+                  </button>
+                ) : (
+                  <button
+                    className="btn btn-ghost"
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={walletMenuOpen}
+                    onClick={() => setWalletMenuOpen((open) => !open)}
+                  >
+                    <span className="mono">{shortId(walletAddress)}</span>
+                  </button>
+                )}
+                {walletAddress && walletMenuOpen && (
+                  <div className="app-panel pot-wallet-menu" role="menu">
+                    <p className="app-status-text mono" style={{ marginTop: 0 }}>{shortId(walletAddress)}</p>
+                    <div className="app-actions" style={{ marginTop: 0 }}>
+                      <CopyButton text={walletAddress} label="Copy address" />
+                      <button className="btn btn-ghost" type="button" role="menuitem" onClick={() => void disconnectWallet()}>
+                        Disconnect
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )}
-              {walletError && (
-                <p className="muted" role="alert" style={{ marginTop: 6, maxWidth: 300 }}>{walletError}</p>
-              )}
-            </div>
-          </div>
-        </div>
-      </header>
+                )}
+                {walletError && (
+                  <p className="pot-wallet-error" role="alert">{walletError}</p>
+                )}
+              </div>
+  );
 
-      <main className="app-main">
+  return (
+    <AppShell
+      active="pot"
+      crumb={pot?.name ?? guardianRecord?.name ?? "Family pot"}
+      sections={{ label: "This pot", items: sectionItems, current: activeView, onSelect: (id) => setView(id as PotView) }}
+      actions={walletControls}
+    >
+      <div className="pot-site pot-dash">
         <MotionConfig reducedMotion="user">
-        <div className="container app-stack">
+        <div className="app-stack">
+          {activeView === "overview" && (
+          <>
           <section className="app-card">
-            <p className="app-kicker">{token ? `${token} pot` : "Family pot"}</p>
-            <h1 className="app-title">{pot?.name ?? guardianRecord?.name ?? "Family pot"}</h1>
-            <p className="app-lead">
-              Pot ID: <ShortIdWithCopy id={id || "(missing)"} />{" "}
+            <div className="pot-title-row">
+              <div>
+                <p className="app-kicker">{token ? `${token} pot` : "Family pot"}</p>
+                <h1 className="app-title">{pot?.name ?? guardianRecord?.name ?? "Family pot"}</h1>
+              </div>
+              <Link className="btn btn-ghost pot-exit-btn" href="/app">
+                Exit pot
+              </Link>
+            </div>
+            <div className="pot-id-row">
+              <span className="label">Pot ID</span>
+              <ShortIdWithCopy id={id || "(missing)"} />
               {id && (
                 <a className="scene-link" href={`https://stellar.expert/explorer/testnet/contract/${id}`} target="_blank" rel="noopener noreferrer">
                   View on explorer
                 </a>
-              )}{" "}
-              <Link className="btn" href="/app">
-                Exit pot
-              </Link>
-            </p>
+              )}
+            </div>
 
-            {loading && <p className="muted" style={{ marginTop: 14 }}>Reading this pot…</p>}
+            {loading && <p className="muted pot-loading">Reading this pot…</p>}
             {error && (
               <div className="app-status app-error" aria-live="polite" style={{ marginTop: 14 }}>
                 <p className="app-status-label">Could not read this pot</p>
@@ -972,51 +941,56 @@ function PotPageInner() {
 
             {state && !error && (
               <>
-                <p className="app-kicker" style={{ marginTop: 18 }}>Total balance</p>
-                <AnimatedBalance units={balance} token={token} reduced={reducedMotion} />
-                {balanceUpdating ? (
-                  <p className="muted" style={{ marginTop: 2 }}>Updating balance…</p>
-                ) : (
-                  updatedText && <p className="muted" style={{ marginTop: 2 }}>{updatedText}</p>
-                )}
-
-                <p className="app-status-text" style={{ marginTop: 16 }}>
-                  <strong>Limit in the last 24 hours:</strong> {formatAmount(spent, token)} of {formatAmount(monthlyCap, token)} used in the last 24 hours
-                </p>
-                <div
-                  className="app-meter"
-                  role="progressbar"
-                  aria-label="Limit used in the last 24 hours"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={Math.round(meterPercent)}
-                >
-                  <motion.div
-                    className="app-meter-fill"
-                    initial={reducedMotion ? false : { width: "0%" }}
-                    animate={{ width: `${meterPercent}%` }}
-                    transition={{ duration: 0.8, ease: "easeOut" }}
-                  />
+                <div className="pot-balance-grid">
+                  <div>
+                    <p className="app-kicker">Total balance</p>
+                    <AnimatedBalance units={balance} token={token} reduced={reducedMotion} />
+                    {balanceUpdating ? (
+                      <p className="pot-note">Updating balance…</p>
+                    ) : (
+                      updatedText && <p className="pot-note">{updatedText}</p>
+                    )}
+                  </div>
+                  <div>
+                    <p className="pot-limit-line">
+                      <strong>Limit in the last 24 hours:</strong> {formatAmount(spent, token)} of {formatAmount(monthlyCap, token)} used in the last 24 hours
+                    </p>
+                    <div
+                      className="app-meter"
+                      role="progressbar"
+                      aria-label="Limit used in the last 24 hours"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.round(meterPercent)}
+                    >
+                      <motion.div
+                        className="app-meter-fill"
+                        initial={reducedMotion ? false : { width: "0%" }}
+                        animate={{ width: `${meterPercent}%` }}
+                        transition={{ duration: 0.8, ease: "easeOut" }}
+                      />
+                    </div>
+                    <p className="pot-note">
+                      One payment can be up to {formatAmount(state.perTxCap, token)}.
+                    </p>
+                  </div>
                 </div>
-                <p className="muted" style={{ marginTop: 6 }}>
-                  One payment can be up to {formatAmount(state.perTxCap, token)}.
-                </p>
 
                 {(canFund || isOwnerViewer) && (
                   <>
-                <div className="app-actions" style={{ marginTop: 0 }}>
+                <div className="app-actions pot-hero-actions">
                   {canFund && (
                     <button className="btn btn-primary" type="button" disabled={busy} onClick={() => openPanel("fund")}>
                       Add money from this browser
                     </button>
                   )}
                   {isOwnerViewer && (
-                    <button className="btn" type="button" disabled={busy} onClick={() => openPanel("pay")}>
+                    <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => openPanel("pay")}>
                       Pay school fees
                     </button>
                   )}
                 </div>
-                {pendingNotice && <p className="app-status-text" style={{ marginTop: 10 }}>{pendingNotice}</p>}
+                {pendingNotice && <p className="app-status-text pot-inline-note">{pendingNotice}</p>}
 
                 <AnimatePresence>
                 {panel && (
@@ -1029,7 +1003,7 @@ function PotPageInner() {
                     exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
                     transition={{ duration: 0.25, ease: "easeOut" }}
                   >
-                    <h3 style={{ margin: 0, fontFamily: "var(--font-display), Georgia, serif" }}>
+                    <h3>
                       {panel === "fund" ? "Add money from this browser" : "Pay school fees"}
                     </h3>
                     {panel === "pay" && (
@@ -1064,15 +1038,15 @@ function PotPageInner() {
                       <p className="app-field-hint">Network fee: a small amount, paid in XLM by your account, on top of this.</p>
                     </div>
                     {amountInlineError && (
-                      <p className="app-status-text" role="alert">{amountInlineError}</p>
+                      <p className="app-status-text pot-error-text pot-inline-note" role="alert">{amountInlineError}</p>
                     )}
                     {overLimit && (
-                      <p className="app-status-text" role="alert">
+                      <p className="app-status-text pot-warn" role="alert">
                         Over {formatAmount(state!.perTxCap, token)} needs your guardian&apos;s approval before it is sent.
                       </p>
                     )}
                     {panelError && (
-                      <p className="app-status-text" role="alert" style={{ color: "inherit" }}>{panelError}</p>
+                      <p className="app-status-text pot-error-text" role="alert">{panelError}</p>
                     )}
                     <div className="app-actions">
                       <button
@@ -1091,7 +1065,7 @@ function PotPageInner() {
                               ? "Send for approval"
                               : "Confirm and send"}
                       </button>
-                      <button className="btn" type="button" disabled={busy} onClick={() => setPanel(null)}>
+                      <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => setPanel(null)}>
                         Cancel
                       </button>
                     </div>
@@ -1110,22 +1084,35 @@ function PotPageInner() {
           {!viewerPublicKey && (
           <section className="app-card">
             <p className="app-kicker">Actions</p>
-            <h2 style={{ margin: "8px 0 10px", fontFamily: "var(--font-display), Georgia, serif" }}>Add money or pay</h2>
+            <h2>Add money or pay</h2>
                 <p className="muted" style={{ marginTop: 0 }}>
                   Keys for this pot are not in this browser. Open this pot from the browser where you created it.
                 </p>
                 {clearMessage && <p className="muted">{clearMessage}</p>}
                 <div className="app-actions">
-                  <Link className="btn" href="/app">Back to my pots</Link>
+                  <Link className="btn btn-ghost" href="/app">Back to my pots</Link>
                   <Link className="btn btn-primary" href="/app/new">Create a pot</Link>
                 </div>
           </section>
           )}
 
-          {viewerPublicKey && (
+          {pendingOpen > 0 && (
+            <section className="app-card pot-attention" aria-label="Payments waiting">
+              <p className="app-status-text">
+                <strong>{pendingOpen}</strong> {pendingOpen === 1 ? "payment is" : "payments are"} waiting for approval or sending.
+              </p>
+              <button className="btn btn-ghost" type="button" onClick={() => setView("approvals")}>
+                Review payments
+              </button>
+            </section>
+          )}
+          </>
+          )}
+
+          {activeView === "wallet" && viewerPublicKey && (
             <section className="app-card">
               <p className="app-kicker">Wallet</p>
-              <h2 style={{ margin: "8px 0 10px", fontFamily: "var(--font-display), Georgia, serif" }}>Fund from wallet</h2>
+              <h2>Fund from wallet</h2>
               {!walletAddress ? (
                 <p className="muted" style={{ marginTop: 0 }}>
                   Connect your wallet above to fund from it.
@@ -1164,26 +1151,28 @@ function PotPageInner() {
                 <label htmlFor="manual-tx-hash">Already paid? Paste the transaction hash</label>
                 <input
                   id="manual-tx-hash"
+                  className="mono-input"
                   type="text"
                   value={manualHash}
                   disabled={walletBusy}
                   onChange={(e) => setManualHash(e.target.value)}
-                  style={{ fontFamily: "var(--font-mono), monospace", fontSize: 13 }}
                 />
                 <p className="app-field-hint">We check it on Horizon before recording it.</p>
               </div>
               <div className="app-actions">
-                <button className="btn" type="button" disabled={walletBusy} onClick={() => void recordManualHash()}>
+                <button className="btn btn-ghost" type="button" disabled={walletBusy} onClick={() => void recordManualHash()}>
                   Add payment by hash
                 </button>
               </div>
             </section>
           )}
 
-          {(apiDetails?.pendingPayments ?? []).length > 0 && (
+          {activeView === "approvals" && (
             <section className="app-card">
               <p className="app-kicker">Approvals</p>
-              <h2 style={{ margin: "8px 0 10px", fontFamily: "var(--font-display), Georgia, serif" }}>Payments waiting for approval</h2>
+              <h2>Payments waiting for approval</h2>
+              {pendingNotice && <p className="app-status-text pot-inline-note" role="status">{pendingNotice}</p>}
+              {(apiDetails?.pendingPayments ?? []).length === 0 && <p className="muted">Nothing is waiting for approval.</p>}
               <ul className="app-activity">
                 {(apiDetails?.pendingPayments ?? []).map((pending) => (
                   <li key={pending.id}>
@@ -1217,9 +1206,10 @@ function PotPageInner() {
             </section>
           )}
 
+          {activeView === "activity" && (
           <section className="app-card">
             <p className="app-kicker">History</p>
-            <h2 style={{ margin: "8px 0 10px", fontFamily: "var(--font-display), Georgia, serif" }}>Recent activity</h2>
+            <h2>Recent activity</h2>
             {apiPayments.length > 0 ? (
               <ul className="app-activity">
                 {apiPayments.map((payment) => (
@@ -1257,10 +1247,12 @@ function PotPageInner() {
               </ul>
             )}
           </section>
+          )}
 
+          {activeView === "people" && (
           <section className="app-card">
             <p className="app-kicker">People</p>
-            <h2 style={{ margin: "8px 0 10px", fontFamily: "var(--font-display), Georgia, serif" }}>Members</h2>
+            <h2>Members</h2>
             <dl className="app-meta">
               <div className="app-meta-row">
                 <dt>Owner</dt>
@@ -1299,16 +1291,16 @@ function PotPageInner() {
                   <button className="btn btn-primary" type="button" disabled={inviteBusy} onClick={() => void createGuardianInvite("guardian")}>
                     {inviteBusy ? "Creating invite…" : "Invite a guardian"}
                   </button>
-                  <button className="btn" type="button" disabled={inviteBusy} onClick={() => void createGuardianInvite("member")}>
+                  <button className="btn btn-ghost" type="button" disabled={inviteBusy} onClick={() => void createGuardianInvite("member")}>
                     Invite a member
                   </button>
                   {inviteLinkText && <CopyButton text={inviteLinkText} label="Copy invite link" />}
                 </div>
                 {inviteLinkText && (
-                  <p className="app-status-text mono" style={{ marginTop: 8, overflowWrap: "anywhere" }}>{inviteLinkText}</p>
+                  <p className="app-status-text mono pot-inline-note">{inviteLinkText}</p>
                 )}
-                {inviteError && <p className="app-status-text" role="alert">{inviteError}</p>}
-                <p className="muted" style={{ marginTop: 8 }}>
+                {inviteError && <p className="app-status-text pot-error-text pot-inline-note" role="alert">{inviteError}</p>}
+                <p className="muted pot-inline-note">
                   {latestInvite
                     ? latestInvite.status === "joined"
                       ? "Your guardian has joined this pot."
@@ -1324,14 +1316,14 @@ function PotPageInner() {
                       {joinedGuardian.display_name} has joined. Make them the guardian on-chain next:
                     </p>
                     <div className="app-actions">
-                      <button className="btn" type="button" disabled={setGuardianBusy} onClick={() => void onSetGuardianOfficial(joinedGuardian.public_key)}>
+                      <button className="btn btn-ghost" type="button" disabled={setGuardianBusy} onClick={() => void onSetGuardianOfficial(joinedGuardian.public_key)}>
                         {setGuardianBusy ? "Updating guardian…" : "Make guardian official"}
                       </button>
                     </div>
                   </div>
                 )}
-                {setGuardianResult && <p className="app-status-text" style={{ marginTop: 8 }}>{setGuardianResult}</p>}
-                {guardianTxError && !chainGuardianIsJoined && <p className="app-status-text" role="alert" style={{ marginTop: 8 }}>{guardianTxError}</p>}
+                {setGuardianResult && <p className="app-status-text pot-inline-note">{setGuardianResult}</p>}
+                {guardianTxError && !chainGuardianIsJoined && <p className="app-status-text pot-error-text pot-inline-note" role="alert">{guardianTxError}</p>}
 
                 {joinedGuardian && (
                   <div style={{ marginTop: 12 }}>
@@ -1345,11 +1337,10 @@ function PotPageInner() {
                         rows={4}
                         value={guardianTxInput}
                         onChange={(e) => setGuardianTxInput(e.target.value)}
-                        style={{ fontFamily: "var(--font-mono), monospace", fontSize: 12 }}
                       />
                     </div>
                     <div className="app-actions">
-                      <button className="btn" type="button" onClick={() => void onSignGuardianTx()}>
+                      <button className="btn btn-ghost" type="button" onClick={() => void onSignGuardianTx()}>
                         Sign as owner
                       </button>
                       {ownerSignedTx && <CopyButton text={ownerSignedTx} label="Copy signed transaction" />}
@@ -1363,24 +1354,24 @@ function PotPageInner() {
                             readOnly
                             rows={4}
                             value={ownerSignedTx}
-                            style={{ fontFamily: "var(--font-mono), monospace", fontSize: 12 }}
                           />
                         </div>
-                        <p className="muted" style={{ marginTop: 8 }}>
+                        <p className="muted pot-inline-note">
                           Send the signed transaction back to your guardian so they can finish adding their key.
                         </p>
                       </>
                     )}
-                    {guardianTxError && <p className="app-status-text" role="alert">{guardianTxError}</p>}
+                    {guardianTxError && <p className="app-status-text pot-error-text" role="alert">{guardianTxError}</p>}
                   </div>
                 )}
               </>
             )}
 
           </section>
+          )}
 
-          {state && (
-            <details className="app-tech">
+          {activeView === "technical" && state && (
+            <details className="app-tech" open>
               <summary>Technical details</summary>
               <dl className="app-meta">
                 <div className="app-meta-row"><dt>Pot ID</dt><dd className="mono">{id}</dd></div>
@@ -1423,21 +1414,20 @@ function PotPageInner() {
                       rows={3}
                       value={memberKeyHex}
                       onChange={(e) => setMemberKeyHex(e.target.value)}
-                      style={{ fontFamily: "var(--font-mono), monospace", fontSize: 12 }}
                     />
                   </div>
                   <div className="app-actions">
-                    <button className="btn" type="button" disabled={memberKeyBusy} onClick={() => void onAddMemberKey()}>
+                    <button className="btn btn-ghost" type="button" disabled={memberKeyBusy} onClick={() => void onAddMemberKey()}>
                       {memberKeyBusy ? "Adding member key…" : "Add member key"}
                     </button>
                   </div>
-                  {memberKeyResult && <p className="app-status-text" style={{ marginTop: 8 }}>{memberKeyResult}</p>}
+                  {memberKeyResult && <p className="app-status-text pot-inline-note">{memberKeyResult}</p>}
                 </div>
 
               {hasKeys && (
                 <div style={{ marginTop: 14 }}>
                   {!confirmClear ? (
-                    <button className="btn" type="button" disabled={busy} onClick={() => setConfirmClear(true)}>
+                    <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => setConfirmClear(true)}>
                       Remove keys from this browser
                     </button>
                   ) : (
@@ -1449,40 +1439,27 @@ function PotPageInner() {
                         <button className="btn btn-primary" type="button" onClick={onClearKeys}>
                           Yes, remove keys
                         </button>
-                        <button className="btn" type="button" onClick={() => setConfirmClear(false)}>
+                        <button className="btn btn-ghost" type="button" onClick={() => setConfirmClear(false)}>
                           Cancel
                         </button>
                       </div>
                     </div>
                   )}
-                  {clearMessage && <p className="muted">{clearMessage}</p>}
+                  {clearMessage && <p className="muted pot-inline-note">{clearMessage}</p>}
                 </div>
               )}
             </details>
           )}
         </div>
         </MotionConfig>
-      </main>
-
-      <footer className="footer demo-footer">
-        <div className="container footer-inner demo-footer-inner">
-          <div className="footer-brand">
-            <p className="footer-name">QuantaVault</p>
-            <p className="footer-tag">Post-quantum custody policies for a family&apos;s savings on Stellar.</p>
-          </div>
-          <div className="footer-meta">
-            <p className="footer-banner demo-honesty">Testnet only. Not audited. No real funds held.</p>
-            <p className="footer-note">Powered by QuantaVault. Running on the Quanta protocol.</p>
-          </div>
-        </div>
-      </footer>
-    </div>
+      </div>
+    </AppShell>
   );
 }
 
 export default function PotPage() {
   return (
-    <Suspense fallback={<div className="demo-site app-site"><main className="app-main"><div className="container"><p className="muted">Loading pot…</p></div></main></div>}>
+    <Suspense fallback={<div className="pot-site"><main className="app-main"><div className="container"><p className="muted">Loading pot…</p></div></main></div>}>
       <PotPageInner />
     </Suspense>
   );

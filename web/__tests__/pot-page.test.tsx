@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { saveGuardianPot, savePot, loadPot, type StoredPot } from "@/lib/potStore";
+import { loadPot, savePot } from "@/lib/potStore";
+import { MISSING_KEYS, OTHER_ID, PARENT, POT, POT_ID, VIEWER_GUARDIAN, makeStored, openView, saveViewerRecord } from "./support/pot-fixtures";
 
 const { readPotStateMock, readKeySlotsMock, readTokenBalanceMock, navMock } = vi.hoisted(() => ({
   readPotStateMock: vi.fn(),
@@ -45,46 +46,6 @@ vi.mock("next/navigation", () => ({
 }));
 
 import PotPage from "../app/app/pot/[id]/page";
-
-const POT_ID = "CDLRDILGGVL36FONJNDI7YQVNSHT3KTGXHS2VFFZQAJR6LNSYYCLF4MT";
-const OTHER_ID = "CDOVPCZB2SH6XPKVHCPSMJY5EYG4DFQBSQIIJODLRVO2765NGEVQ4V2Q";
-const PARENT = "GDDPF6BJRO66VYEIOS4ODEN4RIUWJZTK4DXGBX2VOTLZHZW5TZ22WC5F";
-const GUARDIAN = "GCFQMNQMCLGYM3PBLTDXCM76KXMCUKOGJF2IKPCYOCQIYLFJZDSRASVB";
-const OPS = "GARK2CR6AXDS7KGR7VDBK3UAHWO2SB5GOUGJLCOSOSODJZRQLPLJDRQR";
-
-const POT = {
-  contractId: POT_ID,
-  perTxCap: BigInt(100000000),
-  perPeriodCap: BigInt(300000000),
-  periodS: BigInt(86400),
-  accumulator: BigInt(0),
-  owner: PARENT,
-  guardian: GUARDIAN,
-  ledger: 6267000,
-  closeTime: 1797359140,
-};
-
-function makeStored(contractId: string, overrides: Partial<StoredPot> = {}): StoredPot {
-  return {
-    version: 1,
-    contractId,
-    createdAt: "2026-12-15T10:00:00.000Z",
-    token: "XLM",
-    tokenSacId: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
-    parentPublicKey: PARENT,
-    guardianPublicKey: GUARDIAN,
-    guardianMlDsaPublicKeyHex: "aa".repeat(1952),
-    opsEdPublicKey: OPS,
-    mlSlotId: 1,
-    parentSecret: "SAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-    guardianEdSecret: "SBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
-    guardianMlDsaSecretHex: "cc".repeat(4032),
-    opsEdSecret: "SDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
-    ...overrides,
-  };
-}
-
-const MISSING_KEYS = "Keys for this pot are not in this browser. Open this pot from the browser where you created it.";
 
 describe("/app/pot/[id]", () => {
   beforeEach(() => {
@@ -183,6 +144,7 @@ describe("/app/pot/[id]", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     // Members come from the shared index when available.
+    await openView("People");
     expect((await screen.findAllByText(/Ada/)).length).toBeGreaterThan(0);
 
     // Creating an invite signs with the owner key and shows the one-time link.
@@ -193,7 +155,8 @@ describe("/app/pot/[id]", () => {
     fireEvent.click(screen.getByRole("button", { name: /copy invite link/i }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining("/invite/test-token-123")));
 
-    // Technical detail stays behind the collapsed disclosure, in plain words.
+    // Technical detail has its own view, in plain words.
+    await openView("Technical");
     expect(screen.getByText("Technical details")).toBeTruthy();
     expect(document.body.textContent).not.toContain("ML-DSA");
     expect(document.body.textContent).not.toContain("stroops");
@@ -214,7 +177,7 @@ describe("/app/pot/[id]", () => {
     render(<PotPage />);
     fireEvent.click(await screen.findByRole("button", { name: /add money/i }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    fireEvent.click(screen.getByText("Technical details"));
+    await openView("Technical");
     fireEvent.click(await screen.findByRole("button", { name: /remove keys from this browser/i }));
 
     expect(screen.getByText(/remove the keys for this pot from this browser\? this cannot be undone\./i)).toBeTruthy();
@@ -222,29 +185,11 @@ describe("/app/pot/[id]", () => {
 
     expect(loadPot(POT_ID)).toBeNull();
     expect(loadPot(OTHER_ID)).not.toBeNull();
+    // Removing keys returns to the overview, where the confirmation and notice live.
     expect(screen.getByText(/keys for this pot were removed from this browser\./i)).toBeTruthy();
     expect(screen.getByText(MISSING_KEYS)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add money" })).toBeNull();
   });
-
-  const VIEWER_GUARDIAN = "GD2PWXR6WKZJIFQ5SWOCP4SFDHTAEAK3THC7H75IY6MDEVCNVIOBNOV7";
-
-  function saveViewerRecord(role: "guardian" | "member") {
-    saveGuardianPot({
-      potId: POT_ID,
-      name: "School fees",
-      token: "XLM",
-      tokenSacId: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
-      ownerPublicKey: PARENT,
-      publicKey: VIEWER_GUARDIAN,
-      displayName: role === "guardian" ? "Grace" : "Musa",
-      role,
-      guardianEdSecret: "SAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-      guardianMlDsaSecretHex: "cc".repeat(4032),
-      guardianMlDsaPublicKeyHex: "aa".repeat(1952),
-      slotId: 2,
-    });
-  }
 
   function stubApiDetails(members: unknown[], pendingPayments: unknown[] = [], payments: unknown[] = []) {
     vi.stubGlobal(
@@ -287,7 +232,9 @@ describe("/app/pot/[id]", () => {
     render(<PotPage />);
 
     expect(await screen.findByRole("button", { name: "Connect wallet" })).toBeTruthy();
+    await openView("Wallet");
     expect(screen.getByRole("heading", { name: /Fund from wallet/i })).toBeTruthy();
+    await openView("Activity");
     expect(await screen.findByText(/from wallet GB76LE…MJXYV/i)).toBeTruthy();
     vi.unstubAllGlobals();
   });
@@ -314,6 +261,7 @@ describe("/app/pot/[id]", () => {
 
     render(<PotPage />);
 
+    await openView("Approvals");
     expect(await screen.findByText(/Payments waiting for approval/i)).toBeTruthy();
     expect(screen.getByText(/15 XLM/)).toBeTruthy();
     expect(screen.getByText(/Waiting for guardian approval/i)).toBeTruthy();
@@ -381,6 +329,7 @@ describe("/app/pot/[id]", () => {
     );
 
     const { rerender } = render(<PotPage />);
+    await openView("People");
     expect((await screen.findAllByText(/Ada/)).length).toBeGreaterThan(0);
 
     navMock.id = OTHER_ID;

@@ -12,13 +12,13 @@ import {
 } from "@stellar/stellar-sdk";
 import { buildSpendPayload, hexToBytes, signEd25519Seed } from "./payload";
 import { readPotState, readTokenBalance } from "./readPot";
-import { formatUnits, type TokenSymbol } from "./amounts";
+import { SCHOOL_FEES_UNITS, formatUnits, type TokenSymbol } from "./amounts";
 import { RPC_URL, USDC_CODE, USDC_ISSUER, USDC_SAC, explorerTx } from "./stellar";
 
 const CTX = new TextEncoder().encode("QuantaVault:v1:spend");
 // Both testnet tokens use 7 decimals, so these are 20.0 and 15.0 units.
 export const FUND_AMOUNT_UNITS = BigInt(200000000);
-export const SCHOOL_FEES_UNITS = BigInt(150000000);
+export { SCHOOL_FEES_UNITS };
 // Friendbot gives the parent 10,000 XLM. 400 XLM is enough to buy the fixed
 // fund + school-fee amounts on the testnet XLM/USDC market with margin.
 export const USDC_SWAP_XLM = "400";

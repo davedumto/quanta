@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { readTokenBalanceMock } = vi.hoisted(() => ({ readTokenBalanceMock: vi.fn() }));
@@ -8,6 +8,7 @@ vi.mock("../lib/readPot", () => ({
 
 import MyPotsPage from "../app/app/page";
 import { savePot, type StoredPot } from "@/lib/potStore";
+import { balanceLoader } from "@/lib/useBalances";
 
 const POT_A = "CDLRDILGGVL36FONJNDI7YQVNSHT3KTGXHS2VFFZQAJR6LNSYYCLF4MT";
 const POT_B = "CDOVPCZB2SH6XPKVHCPSMJY5EYG4DFQBSQIIJODLRVO2765NGEVQ4V2Q";
@@ -42,6 +43,7 @@ function makePot(
 describe("/app My pots", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    balanceLoader.invalidateAll(); // the loader's cache is shared across renders on purpose
     readTokenBalanceMock.mockReset();
     readTokenBalanceMock.mockResolvedValue(BigInt(0));
   });
@@ -103,5 +105,61 @@ describe("/app My pots", () => {
     render(<MyPotsPage />);
     expect(await screen.findByTestId(`pot-${POT_A}`)).toBeTruthy();
     expect(window.localStorage.getItem("quanta-vault:pot:v1:" + POT_A)).not.toBeNull();
+  });
+  it("shows 'Balance not available' with a working Retry when the balance cannot be read, instead of 'Checking' forever", async () => {
+    savePot(makePot(POT_A, PARENT_A, "2026-12-15T10:00:00.000Z", { name: "School fees" }));
+    readTokenBalanceMock.mockRejectedValueOnce(new Error("balance simulation error: rpc down"));
+
+    render(<MyPotsPage />);
+    const card = await screen.findByTestId(`pot-${POT_A}`);
+
+    expect(await within(card).findByText("Balance not available")).toBeTruthy();
+    expect(within(card).getByText("Could not check the balance.")).toBeTruthy();
+    expect(within(card).queryByText(/checking the balance/i)).toBeNull();
+    expect(card.textContent).not.toContain("rpc down");
+
+    readTokenBalanceMock.mockResolvedValueOnce(BigInt(200000000));
+    fireEvent.click(within(card).getByRole("button", { name: /retry checking the balance of school fees/i }));
+
+    expect(await within(card).findByText("20 XLM")).toBeTruthy();
+    expect(within(card).getByText(/ready to pay school fees/i)).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: /retry/i })).toBeNull();
+  });
+
+  it("reads each pot's balance once, and not again when the list is opened a second time", async () => {
+    savePot(makePot(POT_A, PARENT_A, "2026-12-15T10:00:00.000Z"));
+    savePot(makePot(POT_B, PARENT_B, "2026-12-16T11:30:00.000Z"));
+    readTokenBalanceMock.mockResolvedValue(BigInt(200000000));
+
+    const first = render(<MyPotsPage />);
+    await waitFor(() => expect(screen.getAllByText("20 XLM")).toHaveLength(2));
+    first.unmount();
+    expect(readTokenBalanceMock).toHaveBeenCalledTimes(2);
+
+    render(<MyPotsPage />);
+    // Cached: the balance is on screen immediately, with no "…" placeholder.
+    expect(screen.getAllByText("20 XLM")).toHaveLength(2);
+    expect(readTokenBalanceMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("never asks the network for more than 4 balances at a time, however many pots there are", async () => {
+    const ids = Array.from({ length: 7 }, (_, i) => `C${String(i).padStart(55, "A")}`);
+    ids.forEach((id, i) => savePot(makePot(id, PARENT_A, `2026-12-15T10:0${i}:00.000Z`)));
+    let active = 0;
+    let peak = 0;
+    readTokenBalanceMock.mockImplementation(async () => {
+      active++;
+      peak = Math.max(peak, active);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      active--;
+      return BigInt(0);
+    });
+
+    render(<MyPotsPage />);
+
+    await waitFor(() => expect(screen.getAllByText("0 XLM")).toHaveLength(7));
+    expect(readTokenBalanceMock).toHaveBeenCalledTimes(7);
+    expect(peak).toBeLessThanOrEqual(4);
+    expect(peak).toBeGreaterThan(1);
   });
 });

@@ -8,6 +8,7 @@ import { POT_KEYS_WARNING, appendActivity, hasPot, savePot } from "../../../lib/
 import { readCaps, type PotCaps } from "../../../lib/readPot";
 import { formatAmount, formatUnits, parseUnits, type TokenSymbol } from "../../../lib/amounts";
 import { REFERENCE_CONTRACT_ID, USDC_SAC, XLM_SAC, explorerTx } from "../../../lib/stellar";
+import { AppShell } from "../../../components/app/shell";
 import { ShortIdWithCopy } from "../ui";
 import Tick from "../../../components/Tick";
 import { usePrefersReducedMotion } from "../../../components/usePrefersReducedMotion";
@@ -220,38 +221,7 @@ export default function NewPotPage() {
   const capsReady = caps.status === "ready";
 
   return (
-    <div className="demo-site app-site">
-      <div className="testnet-banner" role="status">
-        <div className="container testnet-banner-inner">
-          <span className="testnet-banner-label">TESTNET ONLY</span>
-          <span className="testnet-banner-text">Testnet only. Not audited. No real funds held.</span>
-        </div>
-      </div>
-
-      <header className="site-header demo-header">
-        <div className="container header-inner">
-          <div className="wordmark">
-            <Link className="wordmark-name" href="/">QuantaVault</Link>
-            <span className="wordmark-tag">Family pot</span>
-          </div>
-          <div className="demo-header-right">
-            <span className="powered-badge">Powered by QuantaVault</span>
-            <div className="chip-row">
-              <div className="status-chip">
-                <span className="status-chip-label">Network</span>
-                <span className="status-chip-value">Stellar testnet</span>
-              </div>
-              <div className="status-chip">
-                <span className="status-chip-label">Wallet</span>
-                <span className="status-chip-value">Keys in this browser · testnet · throwaway</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <main className="app-main">
-        <div className="container app-stack">
+    <AppShell active="new" crumb="New pot">
           <section className="app-card">
             <p className="app-kicker">Create a family pot</p>
             <h1 className="app-title">Create a pot</h1>
@@ -518,21 +488,6 @@ export default function NewPotPage() {
               </div>
             )}
           </section>
-        </div>
-      </main>
-
-      <footer className="footer demo-footer">
-        <div className="container footer-inner demo-footer-inner">
-          <div className="footer-brand">
-            <p className="footer-name">QuantaVault</p>
-            <p className="footer-tag">Post-quantum custody policies for a family&apos;s savings on Stellar.</p>
-          </div>
-          <div className="footer-meta">
-            <p className="footer-banner demo-honesty">Testnet only. Not audited. No real funds held.</p>
-            <p className="footer-note">Powered by QuantaVault. Running on the Quanta protocol.</p>
-          </div>
-        </div>
-      </footer>
-    </div>
+    </AppShell>
   );
 }

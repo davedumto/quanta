@@ -17,3 +17,20 @@ Object.defineProperty(globalThis, "crypto", {
   },
   configurable: true,
 });
+
+// jsdom has no IntersectionObserver. The landing canvases (vault-door, hexwall,
+// chrome-arcs) construct one unguarded, so give them an inert stand-in.
+class InertIntersectionObserver {
+  readonly root = null;
+  readonly rootMargin = "";
+  readonly thresholds: readonly number[] = [];
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return [];
+  }
+}
+if (typeof globalThis.IntersectionObserver === "undefined") {
+  Object.defineProperty(globalThis, "IntersectionObserver", { value: InertIntersectionObserver, configurable: true });
+}

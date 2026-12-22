@@ -10,7 +10,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run && node --test tests/rehearsal.test.ts tests/passport.test.ts tests/presentation.test.ts tests/policy.test.ts tests/attempt.test.ts",
+    "test": "vitest run && node --test tests/rehearsal.test.ts tests/passport.test.ts tests/presentation.test.ts tests/policy.test.ts tests/attempt.test.ts tests/css-vars.test.ts",
     "typecheck": "tsc --noEmit",
     "smoke": "node scripts/smoke.mjs"
   },

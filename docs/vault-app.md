@@ -3,7 +3,7 @@
 Status: v3, 14 Dec 2026. Supersedes v2 (13 Dec). Changes from v2 are marked CHANGED.
 Companions: README.md (claims), docs/TECHNICAL.md §11a (build spec), docs/THREAT_MODEL.md (what the app demonstrates).
 
-Persona: TBD-PERSONA. The app is titled "Family Pot" in v2, but the README and threat model describe an RWA treasury issuer. Copy in this document marked TBD-PERSONA must not ship until the persona is decided.
+Persona: Family pot. The app is a family savings pot on Stellar. The owner is a parent. The guardian is a second trusted adult. The pot pays school fees. (README/threat model may still use treasury-issuer framing; demo copy follows the family pot.)
 
 ## 1. What this app is, and is not
 
@@ -205,7 +205,7 @@ Either way, the video and the README must describe the beat accurately.
 
 | # | Decision | Owner | Needed by |
 |---|---|---|---|
-| 1 | Persona: RWA treasury issuer or family pot | CTO | 15 Dec |
+| 1 | Persona: family pot (parent = owner, second trusted adult = guardian) | CTO | 15 Dec (done) |
 | 2 | ML-DSA gate outcome (§10.1) | Engineer, with CTO review | 17 Dec |
 | 3 | Whether school fees is live or recorded (follows §10.2) | CTO | 18 Dec |
 
@@ -231,6 +231,8 @@ Either way, the video and the README must describe the beat accurately.
 ## 14. Changelog
 
 - v4 (15 Dec 2026): Owner decision: demo app uses the same Next.js stack as the landing page in `web/`. D6 updated from no-build-step static files to Next.js app in `web/`, built and served by `make app` with no CDN runtime code and vendored dependencies only where required. §7 updated to Next.js stack and `make app` runs `next build` then `next start` (not `python3 -m http.server`). §5 updated: `story-data.js` and `session.js` move to `web/public/` and load via script tags from `/story-data.js` and `/session.js`; `file://` loading is no longer supported. §8 updated: `make app` provisions the play pot, then runs `next start`.
+- v4 note (15 Dec 2026): Period ceiling confirmed at 30 XLM (300000000 stroops) to match the deployed vault. No contract change. All amounts use 10,000,000 stroops per XLM.
+- 15 Dec 2026: persona set to family pot. Copy, roles, and scene 7 pill updated. No contract change.
 - v3 (14 Dec 2026): ML-DSA gate added (§10) and school-fees signer changed to owner (§4.3). Freighter moved to post-hackathon. Pre-flight step added (§8). Recorded beats must be labeled (§9). Timestamps changed to seconds (§5). D9 added. Persona marked TBD. Open decisions listed (§11).
 - v2 (13 Dec 2026): app is interactive; play pot added; Freighter optional in Tier 1B.
 - v1 (13 Dec 2026): narrated only.
