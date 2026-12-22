@@ -48,6 +48,10 @@ test("pot.css (rendered under .pot-site, dark root tokens) only uses defined cus
   assert.deepEqual(undefinedVars("../app/app/pot/pot.css", rootScope), []);
 });
 
+test("qv.css (the dark /app pages, rendered on :root tokens) only uses defined custom properties", () => {
+  assert.deepEqual(undefinedVars("../app/app/qv.css", rootScope), []);
+});
+
 test("the guard itself detects an undefined property", () => {
   assert.ok(!rootScope.has("--page-bg"));
   assert.ok(used("a { background: var(--page-bg); }").includes("--page-bg"));

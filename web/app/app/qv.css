@@ -1,0 +1,169 @@
+/* /app pages on the landing page's dark tokens (globals.css :root).
+   Colour carries meaning only: ice (--pq) is the focus/selected accent, amber
+   (--cl) the testnet warning, green/red are pass/trap status.
+   Everything is scoped under .qv-app and the shell uses qv- class names, so
+   the legacy light stylesheets still loaded for /invite and the pot page
+   cannot leak in. Every colour pair here is checked in tests/presentation.test.ts. */
+
+.qv-app {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 256px minmax(0, 1fr);
+  position: relative;
+  z-index: 1; /* sit above the landing page's fixed background layer */
+  background: var(--ink);
+  color: var(--fg);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+}
+.qv-app :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+.qv-app p { text-wrap: pretty; }
+
+/* Sidebar */
+.qv-side {
+  position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 28px;
+  padding: 24px 16px; background: var(--ink-2); border-right: 1px solid var(--line); overflow-y: auto;
+}
+.qv-brand-name {
+  font-family: var(--font-display), var(--font-sans); font-stretch: 75%; font-weight: 800; font-size: 28px;
+  letter-spacing: -0.01em; line-height: 1; color: var(--fg); text-decoration: none; padding: 0 12px;
+}
+.qv-brand-name span { color: var(--muted); }
+.qv-nav { display: grid; gap: 4px; }
+.qv-nav-label {
+  margin: 0 0 6px; padding: 0 12px; font-family: var(--font-label), var(--font-mono), monospace; font-size: 10px;
+  letter-spacing: .16em; text-transform: uppercase; color: var(--faint);
+}
+.qv-nav-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; box-sizing: border-box;
+  padding: 10px 12px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--muted);
+  font: inherit; font-size: 14.5px; text-align: left; text-decoration: none; cursor: pointer;
+  transition: color .15s, background-color .15s, border-color .15s;
+}
+.qv-nav-item:hover { color: var(--fg); background: rgb(255 255 255 / .04); }
+.qv-nav-item[aria-current="page"] { color: var(--fg); background: rgb(169 214 255 / .08); border-color: rgb(169 214 255 / .28); font-weight: 600; }
+.qv-badge {
+  font-family: var(--font-label), var(--font-mono), monospace; font-size: 11px; line-height: 1; padding: 3px 8px;
+  border-radius: 999px; color: var(--cl); background: rgb(255 162 92 / .14); border: 1px solid rgb(255 162 92 / .4);
+}
+.qv-side-foot { margin-top: auto; padding: 0 12px; display: grid; gap: 8px; }
+.qv-side-foot p { margin: 0; color: var(--faint); font-size: 12px; line-height: 1.5; }
+.qv-testnet {
+  justify-self: start; font-family: var(--font-label), var(--font-mono), monospace; font-size: 10px; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--cl); border: 1px solid rgb(255 162 92 / .45); border-radius: 999px; padding: 3px 10px;
+}
+
+/* Top bar + content */
+.qv-dash-main { min-width: 0; display: flex; flex-direction: column; }
+.qv-topbar {
+  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-height: 64px; padding: 10px clamp(20px, 3vw, 36px); border-bottom: 1px solid var(--line);
+  background: rgb(5 7 10 / .86); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.qv-crumb { margin: 0; font-family: var(--font-label), var(--font-mono), monospace; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); overflow-wrap: anywhere; }
+.qv-topbar-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+.qv-net { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.qv-net span { width: 7px; height: 7px; border-radius: 999px; background: var(--pass); }
+.qv-dash-content { flex: 1; padding: clamp(20px, 3vw, 36px); }
+.qv-stack { display: grid; gap: 16px; width: min(100%, 1120px); margin: 0 auto; }
+
+@media (max-width: 900px) {
+  .qv-app { grid-template-columns: minmax(0, 1fr); }
+  .qv-side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 14px 16px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+  .qv-brand-name { padding: 0; }
+  .qv-nav { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .qv-nav-label { display: none; }
+  .qv-nav-item { width: auto; padding: 7px 12px; }
+  .qv-side-foot { display: none; }
+  .qv-topbar { position: static; }
+}
+
+/* ── Page content: restyles the shared .app-* names used by /app and /app/new ── */
+.qv-app .app-card {
+  border: 1px solid var(--line-2); border-radius: 20px; padding: clamp(20px, 3vw, 36px);
+  background: var(--ink-2);
+}
+.qv-app .app-kicker {
+  margin: 0; font-family: var(--font-label), var(--font-mono), monospace; font-size: 11px; letter-spacing: .16em;
+  text-transform: uppercase; color: var(--muted); display: inline-flex; align-items: center; gap: 10px;
+}
+.qv-app .app-kicker::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: var(--pq); }
+.qv-app .app-title {
+  margin: 14px 0 14px; font-family: var(--font-display), var(--font-sans); font-stretch: 75%; font-weight: 800;
+  font-size: clamp(44px, 7vw, 84px); line-height: .9; letter-spacing: -0.012em; text-wrap: balance;
+}
+.qv-app .app-lead { margin: 0; color: var(--muted); line-height: 1.65; max-width: 60ch; font-size: 17px; }
+.qv-app .muted { color: var(--muted); }
+.qv-app .mono { font-family: var(--font-mono), ui-monospace, monospace; font-size: 12px; }
+.qv-app .scene-link { color: var(--pq); text-underline-offset: 3px; }
+/* Tailwind's reset strips heading sizes, so set them here. */
+.qv-app h2 { margin: 32px 0 0; font-family: var(--font-display), var(--font-sans); font-stretch: 75%; font-weight: 760; font-size: clamp(28px, 3.4vw, 40px); line-height: 1; letter-spacing: -0.01em; }
+.qv-app h3 { margin: 0; font-family: var(--font-display), var(--font-sans); font-stretch: 80%; font-weight: 700; font-size: 22px; line-height: 1.1; }
+
+.qv-app .app-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 24px; }
+.qv-app .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 2.75rem; padding: 0 1.4rem;
+  border-radius: 999px; border: 1px solid var(--line-2); background: transparent; color: var(--fg);
+  font: inherit; font-weight: 560; font-size: .925rem; text-decoration: none; cursor: pointer; white-space: nowrap;
+  transition: background-color .2s, border-color .2s, transform .2s;
+}
+.qv-app .btn:hover { border-color: rgb(233 237 241 / .35); background: rgb(255 255 255 / .05); }
+.qv-app .btn:active { transform: scale(.98); }
+.qv-app .btn:disabled { opacity: .5; cursor: not-allowed; }
+.qv-app .btn-primary { background: var(--fg); color: var(--ink); border-color: transparent; }
+.qv-app .btn-primary:hover { background: #fff; }
+.qv-app .app-copy-btn { height: auto; padding: 4px 12px; font-size: 12px; }
+
+.qv-app .app-field { display: grid; gap: 8px; margin-top: 24px; max-width: 460px; }
+.qv-app .app-field label { font-size: 14px; font-weight: 600; }
+.qv-app .app-field input[type="text"], .qv-app .app-field input[type="number"] {
+  width: 100%; box-sizing: border-box; padding: 13px 15px; border: 1px solid var(--line-2); border-radius: 12px;
+  background: var(--ink); color: var(--fg); font: inherit; font-size: 16px;
+}
+.qv-app .app-field input::placeholder { color: var(--faint); }
+.qv-app .app-field input:focus-visible { outline-offset: 2px; border-color: var(--pq); }
+.qv-app .app-field-hint { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+.qv-app .app-choice { display: grid; gap: 10px; margin-top: 20px; }
+.qv-app .app-choice label {
+  display: flex; gap: 14px; align-items: flex-start; border: 1px solid var(--line-2); border-radius: 14px;
+  padding: 16px 18px; background: var(--ink); cursor: pointer; transition: border-color .2s, background-color .2s;
+}
+.qv-app .app-choice label:hover { border-color: rgb(233 237 241 / .3); }
+.qv-app .app-choice label:has(input:checked) { border-color: var(--pq); background: rgb(169 214 255 / .06); }
+.qv-app .app-choice input { margin-top: 4px; accent-color: var(--pq); }
+.qv-app .app-choice-name { display: block; font-weight: 600; }
+.qv-app .app-choice-note { display: block; color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 2px; }
+
+.qv-app .app-status { margin-top: 20px; padding: 16px 18px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--ink); }
+.qv-app .app-status-label {
+  margin: 0 0 6px; font-family: var(--font-label), var(--font-mono), monospace; font-size: 11px; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--muted);
+}
+.qv-app .app-status-text { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
+.qv-app .app-error { border-color: rgb(255 107 122 / .5); background: rgb(255 107 122 / .14); }
+.qv-app .app-success { border-color: rgb(110 240 168 / .5); background: rgb(110 240 168 / .14); }
+
+.qv-app .app-steps-nav { display: flex; gap: 8px; flex-wrap: wrap; margin: 26px 0 8px; padding: 0; list-style: none; }
+.qv-app .app-steps-nav li { font-size: 13px; padding: 7px 14px; border: 1px solid var(--line-2); border-radius: 999px; color: var(--muted); }
+.qv-app .app-steps-nav li[aria-current="step"] { color: var(--fg); border-color: var(--pq); background: rgb(169 214 255 / .1); font-weight: 600; }
+
+.qv-app .app-progress-lines { display: grid; gap: 8px; margin: 20px 0 0; padding: 0; list-style: none; }
+.qv-app .app-progress-line { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; border: 1px solid var(--line-2); border-radius: 12px; padding: 12px 16px; background: var(--ink); }
+
+.qv-app .app-pot-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; margin-top: 28px; }
+.qv-app .app-pot-card { border: 1px solid var(--line-2); border-radius: 16px; padding: 22px; background: var(--ink); display: grid; gap: 10px; align-content: start; }
+.qv-app .app-pot-token { margin: 0; font-family: var(--font-label), var(--font-mono), monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.qv-app .app-pot-card .app-pot-name { margin: 0; font-size: 30px; line-height: 1; overflow-wrap: anywhere; }
+.qv-app .app-pot-balance { margin: 4px 0 0; font-family: var(--font-display), var(--font-sans); font-stretch: 75%; font-weight: 800; font-size: 46px; line-height: .95; font-variant-numeric: tabular-nums; }
+.qv-app .app-pot-next { margin: 0; color: var(--muted); line-height: 1.5; }
+.qv-app .app-short-id { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ── Pot page inside the dashboard ── */
+.qv-app .pot-site { min-height: 0; }
+.qv-app .pot-attention {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 16px 20px; border-color: rgb(255 162 92 / .45); background: rgb(255 162 92 / .14);
+}
+.qv-app .pot-attention .app-status-text { margin: 0; }

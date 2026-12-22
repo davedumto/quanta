@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/icon";
 import { REPO_URL } from "@/lib/evidence";
@@ -99,7 +100,7 @@ export function Nav() {
             aria-label="Source code on GitHub (opens in a new tab)">
             <Icon name="github" className="size-4" />
           </a>
-          <a href="#vault" className="btn btn-primary !h-9 !px-4 !text-[13px]">Try the vault</a>
+          <Link href="/app" className="btn btn-primary !h-9 !px-4 !text-[13px]">Open the app</Link>
           <button type="button" className="relative inline-flex size-10 items-center justify-center rounded-full border border-line text-fg lg:hidden"
             aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen((v) => !v)}>
             <motion.span className="absolute h-px w-4 bg-current" aria-hidden="true"
@@ -139,15 +140,17 @@ export function Nav() {
                 ))}
               </motion.ul>
               <div className="space-y-3">
-                <motion.a href="#vault" onClick={() => setOpen(false)}
-                  initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.45, duration: 0.6, ease: blade } }} exit={{ opacity: 0 }}
-                  className="flex items-center justify-between rounded-2xl border border-dashed border-line-2 p-5">
-                  <span>
-                    <span className="flex items-center gap-2 text-sm text-muted"><span className="beacon" aria-hidden="true" />Testnet · Protocol 30</span>
-                    <span className="text-lg font-medium">Try the vault</span>
-                  </span>
-                  <Icon name="arrow" className="size-5 text-pq" />
-                </motion.a>
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.45, duration: 0.6, ease: blade } }} exit={{ opacity: 0 }}>
+                  <Link href="/app" onClick={() => setOpen(false)}
+                    className="flex items-center justify-between rounded-2xl border border-dashed border-line-2 p-5">
+                    <span>
+                      <span className="flex items-center gap-2 text-sm text-muted"><span className="beacon" aria-hidden="true" />Testnet · Protocol 30</span>
+                      <span className="text-lg font-medium">Open the app</span>
+                    </span>
+                    <Icon name="arrow" className="size-5 text-pq" />
+                  </Link>
+                </motion.div>
                 <motion.a href={REPO_URL} target="_blank" rel="noopener noreferrer"
                   initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.55, duration: 0.6, ease: blade } }} exit={{ opacity: 0 }}
                   className="flex items-center justify-between rounded-2xl border border-line bg-ink-3 p-5">

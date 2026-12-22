@@ -201,19 +201,32 @@ body {
   .footer-marquee-track { animation: none; }
 }
 
-/* App-page tokens (kept from the previous globals.css for /app, /demo and pot pages). */
-:root {
+/* App-side theme (/app, /demo, /invite) ─────────────────────────────────────
+   These pages predate the dark landing and expect the light token set plus
+   the base .btn/.eyebrow/.wordmark/.container rules the landing globals no
+   longer provide. Scoping everything under .demo-site keeps the landing's
+   dark tokens and typography untouched. */
+.demo-site {
   --bg: #ece7e1;
   --surface: #f1f0ec;
   --paper: #f7f6f2;
   --panel: #dfdeda;
+  --ink: #070c0e;
   --ink-muted: #5b5b5b;
+  --ink-2: rgba(7, 12, 14, 0.75);
+  --ink-3: rgba(7, 12, 14, 0.55);
+  --muted: #5b5b5b;
+  --line: rgba(0, 0, 0, 0.14);
   --line-soft: rgba(0, 0, 0, 0.08);
   --accent: #11f47a;
   --accent-alt: #19f37d;
   --accent-soft: rgba(17, 244, 122, 0.14);
   --danger: #e40014;
+
   --fs-hero: clamp(48px, 7.2vw, 104px);
+  --fs-h1: clamp(40px, 5.2vw, 86px);
+  --fs-h2: clamp(32px, 4vw, 62px);
+  --fs-h3: clamp(26px, 2.8vw, 40px);
   --fs-lead: 19px;
   --fs-body: 17px;
   --fs-sm: 15px;
@@ -226,6 +239,7 @@ body {
   --track-tight: -0.02em;
   --track-wide: 0.08em;
   --track-eyebrow: 0.16em;
+
   --max: 1280px;
   --pad-x: clamp(20px, 4vw, 56px);
   --radius: 10px;
@@ -233,4 +247,91 @@ body {
   --dur: 0.35s;
   --ease: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  color-scheme: light;
+  color: var(--ink);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+:where(.demo-site) h1,
+:where(.demo-site) h2,
+:where(.demo-site) h3,
+:where(.demo-site) h4 {
+  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+:where(.demo-site) h1 { font-size: 2em; }
+:where(.demo-site) h2 { font-size: 1.5em; }
+:where(.demo-site) h3 { font-size: 1.17em; }
+:where(.demo-site) p { text-wrap: pretty; }
+:where(.demo-site) button { cursor: pointer; }
+:where(.demo-site) button:disabled { cursor: not-allowed; }
+:where(.demo-site) :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.demo-site .container {
+  width: min(100%, calc(var(--max) + var(--pad-x) * 2));
+  margin: 0 auto;
+  padding: 0 var(--pad-x);
+}
+
+.demo-site .eyebrow {
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: var(--fs-micro);
+  font-weight: 500;
+  letter-spacing: var(--track-eyebrow);
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.demo-site .eyebrow::before { content: none; }
+
+.demo-site .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: auto;
+  padding: 14px 24px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  transition: transform var(--dur) var(--ease), background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  white-space: nowrap;
+}
+.demo-site .btn:hover { transform: translateY(-2px); }
+.demo-site .btn-primary {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: none;
+}
+.demo-site .btn-primary:hover { background: var(--ink); }
+.demo-site .btn-outline {
+  border: 1px solid rgba(7, 12, 14, 0.28);
+  color: var(--ink);
+  background: transparent;
+}
+.demo-site .btn-outline:hover { border-color: var(--ink); }
+
+.demo-site .wordmark {
+  font-family: inherit;
+  font-stretch: normal;
+  font-weight: normal;
+  letter-spacing: normal;
+  line-height: normal;
+  color: inherit;
+  -webkit-text-stroke-width: 0;
+  -webkit-text-stroke-color: transparent;
 }

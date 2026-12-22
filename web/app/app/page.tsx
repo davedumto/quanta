@@ -7,6 +7,7 @@ import { defaultSacForToken, listPots, type StoredPotSummary } from "../../lib/p
 import { formatAmount } from "../../lib/amounts";
 import { nextStepText } from "../../lib/potSummary";
 import { balanceStateFor, useBalances, type BalanceState } from "../../lib/useBalances";
+import { AppShell } from "../../components/app/shell";
 import { CopyButton, shortId } from "./ui";
 
 function PotCard({ pot, balance, onRetry }: { pot: StoredPotSummary; balance: BalanceState; onRetry: () => void }) {
@@ -53,38 +54,7 @@ export default function MyPotsPage() {
   const { states, retry } = useBalances(targets);
 
   return (
-    <div className="demo-site app-site">
-      <div className="testnet-banner" role="status">
-        <div className="container testnet-banner-inner">
-          <span className="testnet-banner-label">TESTNET ONLY</span>
-          <span className="testnet-banner-text">Testnet only. Not audited. No real funds held.</span>
-        </div>
-      </div>
-
-      <header className="site-header demo-header">
-        <div className="container header-inner">
-          <div className="wordmark">
-            <Link className="wordmark-name" href="/">QuantaVault</Link>
-            <span className="wordmark-tag">Family pot</span>
-          </div>
-          <div className="demo-header-right">
-            <span className="powered-badge">Powered by QuantaVault</span>
-            <div className="chip-row">
-              <div className="status-chip">
-                <span className="status-chip-label">Network</span>
-                <span className="status-chip-value">Stellar testnet</span>
-              </div>
-              <div className="status-chip">
-                <span className="status-chip-label">Wallet</span>
-                <span className="status-chip-value">Keys in this browser · testnet · throwaway</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <main className="app-main">
-        <div className="container app-stack">
+    <AppShell active="pots" crumb="My pots">
           <section className="app-card">
             <p className="app-kicker">This browser</p>
             <h1 className="app-title">My pots</h1>
@@ -121,21 +91,6 @@ export default function MyPotsPage() {
               </>
             )}
           </section>
-        </div>
-      </main>
-
-      <footer className="footer demo-footer">
-        <div className="container footer-inner demo-footer-inner">
-          <div className="footer-brand">
-            <p className="footer-name">QuantaVault</p>
-            <p className="footer-tag">Post-quantum custody policies for a family&apos;s savings on Stellar.</p>
-          </div>
-          <div className="footer-meta">
-            <p className="footer-banner demo-honesty">Testnet only. Not audited. No real funds held.</p>
-            <p className="footer-note">Powered by QuantaVault. Running on the Quanta protocol.</p>
-          </div>
-        </div>
-      </footer>
-    </div>
+    </AppShell>
   );
 }
