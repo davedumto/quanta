@@ -31,7 +31,6 @@ import {
   errorMessage,
   getPot,
   markPendingExecuted,
-  registerPot,
   reportPayment as apiReportPayment,
   requestPending,
   type ApiPending,
@@ -40,6 +39,8 @@ import {
 import { pollBalanceValue } from "../../../../lib/balanceRetry";
 import { balanceLoader } from "../../../../lib/useBalances";
 import { AppShell, type ShellSection } from "../../../../components/app/shell";
+import { SyncNotice } from "../../../../components/app/SyncNotice";
+import { usePotSync } from "../../../../lib/usePotSync";
 import Tick from "../../../../components/Tick";
 import "../pot.css";
 import { usePrefersReducedMotion } from "../../../../components/usePrefersReducedMotion";
@@ -124,6 +125,8 @@ function PotPageInner() {
   const [payBusy, setPayBusy] = useState(false);
   const [fundResult, setFundResult] = useState<ActionResult | null>(null);
   const [payResult, setPayResult] = useState<ActionResult | null>(null);
+  const potSync = usePotSync();
+  const { sync: syncPot, clear: clearPotSync } = potSync;
   const [apiDetails, setApiDetails] = useState<ApiPotDetails | null>(null);
   const [inviteLinkText, setInviteLinkText] = useState<string | null>(null);
   const [inviteBusy, setInviteBusy] = useState(false);
@@ -155,14 +158,16 @@ function PotPageInner() {
     if (loaded && loaded.contractId === id) {
       // Pots created before registration existed join the index on first
       // load, so their payments can be recorded like any other pot.
-      registerPot({
+      void syncPot({
         potId: loaded.contractId,
         name: loaded.name ?? "Family pot",
         token: loaded.token,
         tokenSacId: loaded.tokenSacId,
         createdAt: loaded.createdAt,
         ownerPublicKey: loaded.parentPublicKey,
-      }).catch(() => {});
+      });
+    } else {
+      clearPotSync();
     }
     setGuardianRecord(loadGuardianPot(id));
     setActivity(loadActivity(id));
@@ -174,7 +179,7 @@ function PotPageInner() {
     setGuardianTxInput("");
     setOwnerSignedTx(null);
     setInviteLinkText(null);
-  }, [id]);
+  }, [id, syncPot, clearPotSync]);
 
   const refreshApiDetails = async (potId: string) => {
     try {
@@ -934,6 +939,7 @@ function PotPageInner() {
               )}
             </div>
 
+            {pot && <SyncNotice failure={potSync.failure} syncing={potSync.syncing} onRetry={potSync.retry} />}
             {loading && <p className="muted pot-loading">Reading this pot…</p>}
             {error && (
               <div className="app-status app-error" aria-live="polite" style={{ marginTop: 14 }}>

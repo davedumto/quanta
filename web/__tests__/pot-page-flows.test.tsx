@@ -434,4 +434,20 @@ describe("/app/pot/[id] money flows", () => {
       expect((screen.getByRole("button", { name: "Send payment" }) as HTMLButtonElement).disabled).toBe(false);
     });
   });
+
+  describe("shared index sync", () => {
+    it("tells the owner the pot is saved on-chain but not synced, and retries on request", async () => {
+      savePot(makeStored(POT_ID, { name: "School fees" }));
+      readPotStateMock.mockResolvedValue(POT);
+      const api = stubFetch({ "POST /api/pots": { status: 500, body: { error: "Index is down" } } });
+      render(<PotPage />);
+
+      expect(await screen.findByText("Saved on-chain, not synced")).toBeTruthy();
+      expect(screen.getByText(/Index is down/)).toBeTruthy();
+      expect(api.callsTo("POST", "/api/pots")).toHaveLength(1);
+
+      fireEvent.click(screen.getByRole("button", { name: "Retry sync" }));
+      await waitFor(() => expect(api.callsTo("POST", "/api/pots")).toHaveLength(2));
+    });
+  });
 });

@@ -9,6 +9,8 @@ import { readCaps, type PotCaps } from "../../../lib/readPot";
 import { formatAmount, formatUnits, parseUnits, type TokenSymbol } from "../../../lib/amounts";
 import { REFERENCE_CONTRACT_ID, USDC_SAC, XLM_SAC, explorerTx } from "../../../lib/stellar";
 import { AppShell } from "../../../components/app/shell";
+import { SyncNotice } from "../../../components/app/SyncNotice";
+import { usePotSync } from "../../../lib/usePotSync";
 import { ShortIdWithCopy } from "../ui";
 import Tick from "../../../components/Tick";
 import { usePrefersReducedMotion } from "../../../components/usePrefersReducedMotion";
@@ -61,6 +63,7 @@ export default function NewPotPage() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CreatePotResult | null>(null);
   const [keysStored, setKeysStored] = useState(false);
+  const potSync = usePotSync();
   const [caps, setCaps] = useState<CapsState>({ status: "loading" });
   const [steps, setSteps] = useState<Record<CreateStep, StepState | undefined>>(EMPTY_STEPS);
   const [attempted, setAttempted] = useState(false);
@@ -138,6 +141,7 @@ export default function NewPotPage() {
     setError(null);
     setResult(null);
     setKeysStored(false);
+    potSync.clear();
     setSteps(EMPTY_STEPS);
     try {
       const created = await createPot({ token, limits, onProgress });
@@ -160,20 +164,17 @@ export default function NewPotPage() {
         guardianMlDsaSecretHex: created.guardianMlDsaSecretHex,
         opsEdSecret: created.opsEdSecret,
       });
-      // Register the pot in the shared index (labels only, no keys). Failures
-      // here never block the pot: the browser record above is still saved.
-      void fetch("/api/pots", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          potId: created.contractId,
-          name: trimmedName || "Family pot",
-          token: created.token,
-          tokenSacId: TOKEN_SAC[created.token],
-          createdAt: created.createdAt,
-          ownerPublicKey: created.parentPublicKey,
-        }),
-      }).catch(() => {});
+      // Register the pot in the shared index (labels only, no keys). A failure
+      // never blocks the pot: the browser record above is still saved, and the
+      // result screen shows a notice with a retry.
+      void potSync.sync({
+        potId: created.contractId,
+        name: trimmedName || "Family pot",
+        token: created.token,
+        tokenSacId: TOKEN_SAC[created.token],
+        createdAt: created.createdAt,
+        ownerPublicKey: created.parentPublicKey,
+      });
       appendActivity(created.contractId, {
         label: "Pot created",
         amountUnits: null,
@@ -473,6 +474,7 @@ export default function NewPotPage() {
                         ? "Keys for this pot are saved in this browser. Open the pot to add money or pay school fees."
                         : "Keys for this pot could not be saved in this browser."}
                     </p>
+                    <SyncNotice failure={potSync.failure} syncing={potSync.syncing} onRetry={potSync.retry} />
                     <p className="muted">
                       The patched contract checks that the token_id matches the signed payload. The app still stores
                       the token on the pot record in this browser, so a pot record is local to one browser.
