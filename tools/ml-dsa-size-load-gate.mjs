@@ -32,7 +32,7 @@ import { createGzip } from "zlib";
 import { resolve as resolvePath } from "path";
 import { pipeline } from "stream/promises";
 import { Writable } from "stream";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 import fs from "fs";
 import path from "path";
 import { performance } from "perf_hooks";
@@ -85,7 +85,7 @@ export async function runGate() {
   // 2. Cold import time — load the module once (cold in this process)
   const t0 = performance.now();
   const { ml_dsa65 } = await import(
-    resolvePath(PQ_ROOT, "ml-dsa.js")
+    pathToFileURL(resolvePath(PQ_ROOT, "ml-dsa.js")).href
   );
   const importMs = performance.now() - t0;
 

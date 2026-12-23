@@ -1,0 +1,34 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+const HONESTY = "Testnet only. Not audited. No real funds held.";
+
+/**
+ * A dashboard frame without the sidebar, for pages a visitor reaches from a
+ * link rather than from /app (the guardian's invite). Same dark tokens as
+ * AppShell, styled by app/app/qv.css under `.qv-app`.
+ */
+export function SoloShell({ crumb, children }: { crumb: string; children: ReactNode }) {
+  return (
+    <div className="qv-app qv-solo">
+      <div className="qv-dash-main">
+        <header className="qv-topbar">
+          <Link className="qv-brand-name qv-solo-brand" href="/">
+            Quanta<span>Vault</span>
+          </Link>
+          <p className="qv-crumb">{crumb}</p>
+          <div className="qv-topbar-actions">
+            <span className="qv-testnet">Testnet only</span>
+          </div>
+        </header>
+        <main className="qv-dash-content">
+          <div className="qv-stack qv-solo-stack">{children}</div>
+        </main>
+        <footer className="qv-solo-foot">
+          <p>{HONESTY}</p>
+          <p>Powered by QuantaVault. Running on the Quanta protocol.</p>
+        </footer>
+      </div>
+    </div>
+  );
+}

@@ -29,7 +29,7 @@ Branding (first-class requirement):
 | D1 | The app operates the demo pot and nothing else | Wallet and signing are in scope only against a QuantaVault instance on testnet, only with throwaway keys |
 | D2 | Never blocks the terminal demo | `make demo` is ground truth. App failure must not affect the demo |
 | D3 | First screen shows the testnet banner | Same wording as the terminal and video: kit unaudited, no real funds |
-| D4 | Honesty footer on every screen | "Illustrative story · testnet values · no real money · every transaction real" (persona wording TBD-PERSONA) |
+| D4 | Honesty footer on every screen | "Illustrative story · testnet values · no real money · every transaction real" (family pot persona, decided in §11 row 1) |
 | D5 | Zero new contract logic | Every action maps 1:1 to an existing §5 operation (table in §4) |
 | D6 | Next.js stack, no CDN runtime code | Next.js app in `web/`, built and served by `make app`. No CDN for runtime code. Vendored dependencies only where the stack requires them. |
 | D7 | Every result has a receipt | Transaction hash and explorer link on every result. Rejections show the actual on-chain error |
@@ -184,6 +184,22 @@ Measure the in-browser ML-DSA-65 signing module:
 - Time to sign one payload
 - Pass criteria: total load under 2 MB and signing under 2 seconds on the laptop profile. Record the actual numbers, not the target.
 
+### 10.1a Result (22 Dec 2026)
+
+Measured with `node tools/ml-dsa-size-load-gate.mjs` (three runs). Machine: Intel Core i7-7500U at 2.70 GHz, Node 24.14.0, Windows. The module measured is ML-DSA-65 from `@noble/post-quantum` with its `@noble/hashes` dependencies.
+
+| Measure | Run 1 | Run 2 | Run 3 | Limit |
+|---|---|---|---|---|
+| Gzipped bundle size | 16.6 KB | 16.6 KB | 16.6 KB | under 2 MB |
+| Cold import time | 59 ms | 34 ms | 27 ms | n/a |
+| Laptop load (Fast 3G transfer + import) | 71 ms | 46 ms | 39 ms | under 2000 ms |
+| Phone load (Slow 3G transfer + import) | 145 ms | 120 ms | 112 ms | no limit set |
+| Sign one 139-byte payload | 11.8 ms | 23.3 ms | 13.6 ms | under 2000 ms |
+
+Signature size 3309 bytes; the signature verified in every run. All pass criteria are met with a wide margin.
+
+What this does not show: the numbers come from Node on a laptop, not from a browser. The transfer times are computed from the gzipped size and a fixed bandwidth, not measured on a throttled connection. The phone figure is a calculation, and no mid-range phone was tested. The size counts the noble sources only, not the application bundle. Treat the result as strong evidence that size and signing time are not a problem, and run the same signing in a real mobile browser before claiming a phone figure.
+
 ### 10.2 Outcome decides the school-fees beat
 
 | Result | School fees | Graduation success |
@@ -206,8 +222,8 @@ Either way, the video and the README must describe the beat accurately.
 | # | Decision | Owner | Needed by |
 |---|---|---|---|
 | 1 | Persona: family pot (parent = owner, second trusted adult = guardian) | CTO | 15 Dec (done) |
-| 2 | ML-DSA gate outcome (§10.1) | Engineer, with CTO review | 17 Dec |
-| 3 | Whether school fees is live or recorded (follows §10.2) | CTO | 18 Dec |
+| 2 | ML-DSA gate outcome (§10.1) | Engineer, with CTO review | 17 Dec (result recorded in §10.1a: pass) |
+| 3 | Whether school fees is live or recorded (follows §10.2) | CTO | 18 Dec (live: the guardian signs ML-DSA-65 in the browser; see §10.1a for the limits of the measurement) |
 
 ## 12. Roadmap (post-hackathon)
 

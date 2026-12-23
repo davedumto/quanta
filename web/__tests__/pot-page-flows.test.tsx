@@ -397,10 +397,56 @@ describe("/app/pot/[id] money flows", () => {
       expect(within(list.closest("li")!).queryByRole("button", { name: "Send payment" })).toBeNull();
     });
 
-    // KNOWN GAP (found while characterizing): executePendingSpend has no catch.
-    // If it throws (e.g. an approved row missing its guardian signature) the
-    // error is an unhandled rejection and the owner sees nothing. The revamp
-    // should surface it; flip this to a real test when it does.
-    it.todo("tells the owner why when an approved request has no guardian signature");
+    it("tells the owner why when an approved request has no guardian signature", async () => {
+      savePot(makeStored(POT_ID, { name: "School fees" }));
+      readPotStateMock.mockResolvedValue(POT);
+      const api = stubFetch(
+        { "POST /api/payments": { body: { inserted: true } }, "POST /execute": { body: { ok: true } } },
+        {
+          pendingPayments: [
+            pendingRow({ status: "approved", approved_by: VIEWER_GUARDIAN, guardian_ml_sig_hex: null, guardian_ml_slot_id: null }),
+          ],
+        },
+      );
+      render(<PotPage />);
+
+      await openView("Approvals");
+      fireEvent.click(await screen.findByRole("button", { name: "Send payment" }));
+
+      expect(await screen.findByText(/This payment has no guardian signature yet\./)).toBeTruthy();
+      expect(paySchoolFeesMock).not.toHaveBeenCalled();
+      expect(api.callsTo("POST", "/execute")).toHaveLength(0);
+      await openView("Approvals");
+      expect((screen.getByRole("button", { name: "Send payment" }) as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it("tells the owner when sending throws and leaves the request approved", async () => {
+      paySchoolFeesMock.mockRejectedValue(new Error("RPC unreachable"));
+      const api = await openOwnerWithApproved();
+
+      await openView("Approvals");
+      fireEvent.click(await screen.findByRole("button", { name: "Send payment" }));
+
+      expect(await screen.findByText(/RPC unreachable/)).toBeTruthy();
+      expect(api.callsTo("POST", "/execute")).toHaveLength(0);
+      await openView("Approvals");
+      expect((screen.getByRole("button", { name: "Send payment" }) as HTMLButtonElement).disabled).toBe(false);
+    });
+  });
+
+  describe("shared index sync", () => {
+    it("tells the owner the pot is saved on-chain but not synced, and retries on request", async () => {
+      savePot(makeStored(POT_ID, { name: "School fees" }));
+      readPotStateMock.mockResolvedValue(POT);
+      const api = stubFetch({ "POST /api/pots": { status: 500, body: { error: "Index is down" } } });
+      render(<PotPage />);
+
+      expect(await screen.findByText("Saved on-chain, not synced")).toBeTruthy();
+      expect(screen.getByText(/Index is down/)).toBeTruthy();
+      expect(api.callsTo("POST", "/api/pots")).toHaveLength(1);
+
+      fireEvent.click(screen.getByRole("button", { name: "Retry sync" }));
+      await waitFor(() => expect(api.callsTo("POST", "/api/pots")).toHaveLength(2));
+    });
   });
 });
