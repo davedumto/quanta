@@ -167,3 +167,12 @@
   padding: 16px 20px; border-color: rgb(255 162 92 / .45); background: rgb(255 162 92 / .14);
 }
 .qv-app .pot-attention .app-status-text { margin: 0; }
+
+/* ── Sidebar-less frame (SoloShell), used by /invite ── */
+.qv-solo { grid-template-columns: minmax(0, 1fr); }
+.qv-solo-brand { padding: 0; font-size: 24px; }
+.qv-solo .qv-topbar { justify-content: flex-start; }
+.qv-solo .qv-crumb { margin-right: auto; }
+.qv-solo-stack { width: min(100%, 640px); }
+.qv-solo-foot { display: grid; gap: 6px; padding: 20px clamp(20px, 3vw, 36px) 32px; border-top: 1px solid var(--line); }
+.qv-solo-foot p { margin: 0; color: var(--faint); font-size: 12px; line-height: 1.5; }
