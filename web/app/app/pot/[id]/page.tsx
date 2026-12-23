@@ -624,6 +624,9 @@ function PotPageInner() {
         await refreshState();
         await refreshApiDetails(id);
       }
+    } catch (e) {
+      // The request stays approved: nothing was marked executed.
+      setPayResult({ status: "FAILED", submitted: false, error: errorMessage(e, "Could not send this payment.") });
     } finally {
       setPendingBusyId(null);
     }
