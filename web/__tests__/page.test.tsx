@@ -12,20 +12,19 @@ import Home from "@/app/page";
 describe("Landing page", () => {
   it("renders the hero and primary calls to action", () => {
     render(<Home />);
-    expect(screen.getByRole("heading", { level: 1, name: /keys leak\./i })).toBeTruthy();
-    expect(screen.getByText(/policies don't\./i)).toBeTruthy();
-    expect(screen.getByRole("link", { name: /open the pot app/i }).getAttribute("href")).toBe("/app");
-    expect(screen.getByRole("link", { name: /watch the demo/i }).getAttribute("href")).toBe("/demo");
-    expect(screen.getAllByRole("link", { name: /open the app/i }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { level: 1, name: /treasuries outlive their keys\./i })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^open the app$/i }).getAttribute("href")).toBe("/app");
+    expect(screen.getByRole("link", { name: /cross the deadline/i }).getAttribute("href")).toBe("#vault");
   });
 
   it("renders core sections", () => {
     render(<Home />);
-    expect(screen.getByRole("heading", { name: /quantum risk is real\./i })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: /a policy engine/i })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: /built for the day/i })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: /real transactions\./i })).toBeTruthy();
-    expect(screen.getAllByText(/make demo/i).length).toBeGreaterThan(0);
+    const headings = screen.getAllByRole("heading").map((h) => h.textContent ?? "");
+    expect(headings.some((t) => /every g-address is a public key/i.test(t))).toBe(true);
+    expect(screen.getByRole("heading", { name: /try to open the vault/i })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /we ran it on testnet/i })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /ready before q-day\?/i })).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: /evidence file/i }).length).toBeGreaterThan(0);
   });
 
   it("contains no em dash characters in copy", () => {
