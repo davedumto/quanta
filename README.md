@@ -47,6 +47,12 @@ Status at the scope freeze. "Built" means it exists in the repository and, for c
 | Recovery flows (threat-model G3, G4, G6) | Not built | Needs contract paths that do not exist yet |
 | Demo video | Not built | Tracked in a separate issue |
 
+## Known limitation: Ed25519-only window before the deadline (G7)
+
+Until the PQ deadline passes, a payment at or under the per-payment limit needs only the ops key's Ed25519 signature. The vault is in Grace mode until `arm_deadline` has been called and the deadline time has passed. A party who could forge Ed25519 signatures could spend up to the per-payment limit, and up to the period ceiling in total, without the guardian. Payments over the per-payment limit always need the guardian's ML-DSA signature, in both modes. After the deadline, every spend needs an ML-DSA signature.
+
+This is how the contract works today and this repository does not change it. The testnet run in [EVIDENCE.md](EVIDENCE.md) shows Ed25519 alone accepted under the limit before the deadline (step 4) and rejected after it (step 9).
+
 ## Make targets
 
 | Target  | What it does |
