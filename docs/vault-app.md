@@ -29,7 +29,7 @@ Branding (first-class requirement):
 | D1 | The app operates the demo pot and nothing else | Wallet and signing are in scope only against a QuantaVault instance on testnet, only with throwaway keys |
 | D2 | Never blocks the terminal demo | `make demo` is ground truth. App failure must not affect the demo |
 | D3 | First screen shows the testnet banner | Same wording as the terminal and video: kit unaudited, no real funds |
-| D4 | Honesty footer on every screen | "Illustrative story · testnet values · no real money · every transaction real" (persona wording TBD-PERSONA) |
+| D4 | Honesty footer on every screen | "Illustrative story · testnet values · no real money · every transaction real" (family pot persona, decided in §11 row 1) |
 | D5 | Zero new contract logic | Every action maps 1:1 to an existing §5 operation (table in §4) |
 | D6 | Next.js stack, no CDN runtime code | Next.js app in `web/`, built and served by `make app`. No CDN for runtime code. Vendored dependencies only where the stack requires them. |
 | D7 | Every result has a receipt | Transaction hash and explorer link on every result. Rejections show the actual on-chain error |
