@@ -245,4 +245,31 @@ describe("/app/new", () => {
     expect(screen.queryByText(/is ready/i)).toBeNull();
     expect(window.localStorage.length).toBe(0);
   });
+
+  it("says the pot is saved on-chain but not synced when registration fails, and retries", async () => {
+    createPotMock.mockResolvedValue(CREATED);
+    let registrations = 0;
+    const fetchSpy = vi.fn(async (...args: unknown[]) => {
+      void args;
+      registrations += 1;
+      return registrations === 1
+        ? ({ ok: false, status: 503, json: async () => ({ error: "Index is down" }) } as unknown as Response)
+        : ({ ok: true, status: 200, json: async () => ({ pot: {} }) } as unknown as Response);
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    render(<NewPotPage />);
+    await goToStep3();
+    fireEvent.click(screen.getByRole("button", { name: "Create pot" }));
+
+    expect(await screen.findByText("Saved on-chain, not synced")).toBeTruthy();
+    expect(screen.getByText(/Index is down/)).toBeTruthy();
+    // The pot itself is still usable and its keys are stored.
+    expect(screen.getByRole("link", { name: "Open pot" }).getAttribute("href")).toBe(`/app/pot/${CONTRACT_ID}`);
+    expect(loadPot(CONTRACT_ID)).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry sync" }));
+    await waitFor(() => expect(screen.queryByText("Saved on-chain, not synced")).toBeNull());
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
 });
