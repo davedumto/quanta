@@ -168,6 +168,23 @@
 }
 .qv-app .pot-attention .app-status-text { margin: 0; }
 
+/* ── Done tick: an SVG whose check stroke draws in ── */
+.qv-tick { width: 28px; height: 28px; flex: none; display: inline-block; vertical-align: middle; color: var(--pass); }
+.qv-tick-mark { stroke-dasharray: 1; stroke-dashoffset: 0; animation: qv-tick-draw .45s ease-out both; }
+@keyframes qv-tick-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .qv-tick-mark { animation: none; } }
+
+/* ── Shared primitives (components/app/primitives.tsx) ── */
+.qv-app .qv-stat { display: grid; gap: 4px; }
+.qv-app .qv-stat-value { margin: 0; font-family: var(--font-display), var(--font-sans); font-stretch: 75%; font-weight: 800; font-size: 34px; line-height: 1.05; }
+.qv-app .btn-ghost { border-color: transparent; }
+.qv-pill {
+  display: inline-flex; align-items: center; font-family: var(--font-label), var(--font-mono), monospace; font-size: 11px;
+  line-height: 1; padding: 4px 10px; border-radius: 999px; color: var(--muted); border: 1px solid var(--line-2);
+}
+.qv-pill-warn { color: var(--cl); background: rgb(255 162 92 / .14); border-color: rgb(255 162 92 / .4); }
+.qv-pill-pass { color: var(--pass); background: rgb(110 240 168 / .12); border-color: rgb(110 240 168 / .4); }
+
 /* ── Sidebar-less frame (SoloShell), used by /invite ── */
 .qv-solo { grid-template-columns: minmax(0, 1fr); }
 .qv-solo-brand { padding: 0; font-size: 24px; }

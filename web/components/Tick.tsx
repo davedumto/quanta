@@ -1,26 +1,21 @@
-"use client";
-
-import { Lottie } from "lottie-react";
-import tickAnimation from "../lib/animations/tick.json";
-import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
-
 /**
- * Draw-in check mark shown when a line of work is Done. The animation JSON
- * is authored in this repo (see web/NOTICES.md). With reduced motion the
- * final tick is shown immediately as static text.
+ * Check mark shown when a line of work is Done. The stroke draws in with a CSS
+ * animation (see `.qv-tick` in app/app/qv.css); with reduced motion it is
+ * simply drawn.
  */
 export default function Tick() {
-  const reduced = usePrefersReducedMotion();
-  if (reduced) {
-    return (
-      <span className="app-tick" aria-hidden="true" style={{ fontSize: 20, lineHeight: 1 }}>
-        ✓
-      </span>
-    );
-  }
   return (
-    <span className="app-tick" aria-hidden="true">
-      <Lottie src={tickAnimation} loop={false} autoplay style={{ width: 28, height: 28 }} />
-    </span>
+    <svg className="qv-tick" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true" focusable="false">
+      <circle className="qv-tick-ring" cx="14" cy="14" r="11" stroke="currentColor" strokeWidth="1.5" opacity=".35" />
+      <path
+        className="qv-tick-mark"
+        d="M8.5 14.5l3.8 3.8 7.2-8"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        pathLength={1}
+      />
+    </svg>
   );
 }

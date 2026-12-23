@@ -10,10 +10,6 @@ const { readPotStateMock, readKeySlotsMock, readTokenBalanceMock, navMock } = vi
   navMock: { id: "CDLRDILGGVL36FONJNDI7YQVNSHT3KTGXHS2VFFZQAJR6LNSYYCLF4MT" },
 }));
 
-vi.mock("lottie-react", () => ({
-  Lottie: () => <span data-testid="tick-animation" />,
-}));
-
 vi.mock("../lib/walletKit", () => ({
   connectViaKit: async () => ({ address: "GB76LEPO74WQPEMIIWFFB3AAEOCYZRFQ6TRQZ565RBUS2B27QSHMJXYV" }),
   signWithKit: async () => "AAAA",

@@ -14,10 +14,6 @@ vi.mock("../lib/readPot", () => ({
   readCaps: readCapsMock,
 }));
 
-vi.mock("lottie-react", () => ({
-  Lottie: () => <span data-testid="tick-animation" />,
-}));
-
 import NewPotPage from "../app/app/new/page";
 import { loadPot, POT_KEYS_WARNING } from "@/lib/potStore";
 import { explorerTx } from "@/lib/stellar";

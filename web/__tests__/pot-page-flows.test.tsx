@@ -29,7 +29,6 @@ const { readPotStateMock, readKeySlotsMock, readTokenBalanceMock, fundPotMock, p
   mlSignMock: vi.fn(),
 }));
 
-vi.mock("lottie-react", () => ({ Lottie: () => <span data-testid="tick-animation" /> }));
 
 vi.mock("../lib/walletKit", () => ({
   connectViaKit: async () => ({ address: "GB76LEPO74WQPEMIIWFFB3AAEOCYZRFQ6TRQZ565RBUS2B27QSHMJXYV" }),
