@@ -41,6 +41,20 @@ describe("/invite/[token]", () => {
     vi.unstubAllGlobals();
   });
 
+  it("renders inside the dark app frame, not the legacy light page", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => PREVIEW }) as unknown as Response),
+    );
+    const { container } = render(<InvitePage />);
+    await screen.findByRole("heading", { name: "School fees" });
+    expect(container.querySelector(".qv-app.qv-solo")).not.toBeNull();
+    expect(container.querySelector(".demo-site, .app-site, .testnet-banner")).toBeNull();
+    expect(screen.getByText("Testnet only")).toBeTruthy();
+    expect(screen.getByText(/no real funds held/i)).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
   it("shows an expired message instead of the name field for an expired invite", async () => {
     vi.stubGlobal(
       "fetch",
