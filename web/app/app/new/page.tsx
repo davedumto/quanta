@@ -222,12 +222,11 @@ export default function NewPotPage() {
   const capsReady = caps.status === "ready";
 
   return (
-    <AppShell active="new" crumb="New pot">
+    <AppShell active="new">
           <section className="app-card">
-            <p className="app-kicker">Create a family pot</p>
             <h1 className="app-title">Create a pot</h1>
             <p className="app-lead">
-              A savings pot with simple rules. You control it, and a second trusted adult is part of the setup.
+              You control the pot. A second trusted adult approves large payments.
             </p>
 
             <ol className="app-steps-nav" aria-label="Creation steps">
@@ -240,7 +239,6 @@ export default function NewPotPage() {
 
             {wizardStep === 1 && (
               <div>
-                <h2 style={{ margin: "4px 0 0", fontFamily: "var(--font-display), Georgia, serif" }}>Name and token</h2>
                 <div className="app-field">
                   <label htmlFor="pot-name">Pot name</label>
                   <input
@@ -322,7 +320,6 @@ export default function NewPotPage() {
 
             {wizardStep === 2 && (
               <div>
-                <h2 style={{ margin: "4px 0 0", fontFamily: "var(--font-display), Georgia, serif" }}>Limits</h2>
                 {caps.status === "loading" && <p className="muted">Reading the contract limits…</p>}
                 {caps.status === "error" && (
                   <>
@@ -394,7 +391,6 @@ export default function NewPotPage() {
 
             {wizardStep === 3 && (
               <div>
-                <h2 style={{ margin: "4px 0 0", fontFamily: "var(--font-display), Georgia, serif" }}>Create</h2>
                 <p className="app-status-text" style={{ marginTop: 10 }}>
                   {name.trim() ? `“${name.trim().slice(0, 60)}”` : "Your pot"} holds {token}
                   {limits ? `, up to ${formatAmount(limits.perTx, token)} per payment and ${formatAmount(limits.perPeriod, token)} per 24 hours` : ""}.

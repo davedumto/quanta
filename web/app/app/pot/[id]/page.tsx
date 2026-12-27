@@ -910,7 +910,6 @@ function PotPageInner() {
   return (
     <AppShell
       active="pot"
-      crumb={pot?.name ?? guardianRecord?.name ?? "Family pot"}
       sections={{ label: "This pot", items: sectionItems, current: activeView, onSelect: (id) => setView(id as PotView) }}
       actions={walletControls}
     >
@@ -1092,7 +1091,6 @@ function PotPageInner() {
 
           {!viewerPublicKey && (
           <section className="app-card">
-            <p className="app-kicker">Actions</p>
             <h2>Add money or pay</h2>
                 <p className="muted" style={{ marginTop: 0 }}>
                   Keys for this pot are not in this browser. Open this pot from the browser where you created it.
@@ -1120,7 +1118,6 @@ function PotPageInner() {
 
           {activeView === "wallet" && viewerPublicKey && (
             <section className="app-card">
-              <p className="app-kicker">Wallet</p>
               <h2>Fund from wallet</h2>
               {!walletAddress ? (
                 <p className="muted" style={{ marginTop: 0 }}>
@@ -1178,7 +1175,6 @@ function PotPageInner() {
 
           {activeView === "approvals" && (
             <section className="app-card">
-              <p className="app-kicker">Approvals</p>
               <h2>Payments waiting for approval</h2>
               {pendingNotice && <p className="app-status-text pot-inline-note" role="status">{pendingNotice}</p>}
               {(apiDetails?.pendingPayments ?? []).length === 0 && <p className="muted">Nothing is waiting for approval.</p>}
@@ -1217,7 +1213,6 @@ function PotPageInner() {
 
           {activeView === "activity" && (
           <section className="app-card">
-            <p className="app-kicker">History</p>
             <h2>Recent activity</h2>
             {apiPayments.length > 0 ? (
               <ul className="app-activity">
@@ -1260,7 +1255,6 @@ function PotPageInner() {
 
           {activeView === "people" && (
           <section className="app-card">
-            <p className="app-kicker">People</p>
             <h2>Members</h2>
             <dl className="app-meta">
               <div className="app-meta-row">
