@@ -8,7 +8,7 @@ const HONESTY = "Testnet only. Not audited. No real funds held.";
  * link rather than from /app (the guardian's invite). Same dark tokens as
  * AppShell, styled by app/app/qv.css under `.qv-app`.
  */
-export function SoloShell({ children }: { children: ReactNode }) {
+export function SoloShell({ children, actions, wide = false }: { children: ReactNode; actions?: ReactNode; wide?: boolean }) {
   return (
     <div className="qv-app qv-solo">
       <div className="qv-dash-main">
@@ -17,11 +17,12 @@ export function SoloShell({ children }: { children: ReactNode }) {
             Quanta<span>Vault</span>
           </Link>
           <div className="qv-topbar-actions">
+            {actions}
             <span className="qv-testnet">Testnet only</span>
           </div>
         </header>
         <main className="qv-dash-content">
-          <div className="qv-stack qv-solo-stack">{children}</div>
+          <div className={wide ? "qv-stack qv-solo-stack qv-solo-wide" : "qv-stack qv-solo-stack"}>{children}</div>
         </main>
         <footer className="qv-solo-foot">
           <p>{HONESTY}</p>

@@ -1,4 +1,4 @@
-import { render, screen, act } from "@testing-library/react";
+import { render, screen, act, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 
@@ -47,23 +47,40 @@ describe("Demo app", () => {
     vi.useRealTimers();
   });
 
-  it("renders shell and all seven scenes when story data is present", async () => {
+  it("shows the first step with branding, honesty lines and one action", async () => {
     window.STORY = STORY as any;
     render(<DemoPage />);
 
     expect(screen.getAllByText(/Powered by QuantaVault/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/demo key · testnet · throwaway/i)).toBeTruthy();
     expect(screen.getAllByText(/Testnet only\. Not audited\. No real funds held\./i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Running on the Quanta protocol\./i).length).toBeGreaterThan(0);
+    expect(screen.getByText("Step 1 of 7")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "The pot" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show the pot" })).toBeTruthy();
+  });
 
-    const sceneTitles = ["The pot", "Money in", "The drain attempt", "The raise", "The rotation", "School fees", "Graduation"];
-    for (const title of sceneTitles) {
-      expect(screen.getAllByText(title).length).toBeGreaterThan(0);
+  it("walks through all seven steps with Next and Back", async () => {
+    window.STORY = STORY as any;
+    render(<DemoPage />);
+    const titles = ["The pot", "Money in", "The drain attempt", "The raise", "The rotation", "School fees", "Graduation"];
+    for (let i = 0; i < titles.length; i++) {
+      expect(screen.getByRole("heading", { level: 1, name: titles[i] })).toBeTruthy();
+      expect(screen.getByText(`Step ${i + 1} of 7`)).toBeTruthy();
+      if (i < titles.length - 1) fireEvent.click(screen.getByRole("button", { name: "Next" }));
     }
+    expect(screen.getByRole("link", { name: "Make your own pot" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("heading", { level: 1, name: "School fees" })).toBeTruthy();
+  });
 
-    expect(screen.getAllByText(/Recorded from terminal run/i).length).toBeGreaterThan(0);
-    // action label appears on action scenes
-    expect(screen.getAllByText(/No live action for this step|Recorded simulation|Live testnet attempt|Try drain|Try spend/i).length).toBeGreaterThan(0);
+  it("shows a recorded outcome with a transaction link", async () => {
+    window.STORY = STORY as any;
+    render(<DemoPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Step 2: Money in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show the deposit" }));
+    expect(screen.getByText("Worked")).toBeTruthy();
+    expect(screen.getByText(/Replayed from the terminal run/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "View the transaction" }).getAttribute("href")).toBe(STORY.scenes[1].explorer_url);
   });
 });
 
