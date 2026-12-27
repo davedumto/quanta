@@ -179,9 +179,8 @@ function InviteInner() {
   };
 
   return (
-    <SoloShell crumb="Guardian invite">
+    <SoloShell>
       <section className="app-card">
-        <p className="app-kicker">Guardian invite</p>
         {loadError && <p role="alert">{loadError}</p>}
         {!preview && !loadError && <p className="muted">Checking your invite…</p>}
         {preview && (
@@ -313,7 +312,7 @@ function InviteInner() {
 
 export default function InvitePage() {
   return (
-    <Suspense fallback={<SoloShell crumb="Guardian invite"><p className="muted">Checking invite…</p></SoloShell>}>
+    <Suspense fallback={<SoloShell><p className="muted">Checking invite…</p></SoloShell>}>
       <InviteInner />
     </Suspense>
   );

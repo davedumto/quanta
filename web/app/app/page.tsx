@@ -54,19 +54,18 @@ export default function MyPotsPage() {
   const { states, retry } = useBalances(targets);
 
   return (
-    <AppShell active="pots" crumb="My pots">
+    <AppShell active="pots">
           <section className="app-card">
-            <p className="app-kicker">This browser</p>
             <h1 className="app-title">My pots</h1>
             <p className="app-lead">
-              Pots saved in this browser. Keys stay here; another browser or device will not see them.
+              Keys stay in this browser. Other browsers and devices won’t see these pots.
             </p>
 
-            {pots === null && <p className="muted">Reading pots stored in this browser…</p>}
+            {pots === null && <p className="muted">Loading your pots…</p>}
 
             {pots !== null && pots.length === 0 && (
               <>
-                <p className="muted">No pots are stored in this browser yet.</p>
+                <p className="muted">No pots yet.</p>
                 <div className="app-actions">
                   <Link className="btn btn-primary" href="/app/new">Create a pot</Link>
                 </div>

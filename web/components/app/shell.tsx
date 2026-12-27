@@ -10,8 +10,6 @@ export type ShellSection = { id: string; label: string; badge?: number };
 export type ShellProps = {
   /** Which global destination is current. "pot" means a pot is open (its sections are shown). */
   active: "pots" | "new" | "pot";
-  /** Shown in the top bar, left of the actions. */
-  crumb: string;
   /** Per-page views, rendered as sidebar buttons. Omit for pages with a single view. */
   sections?: { label: string; items: ShellSection[]; current: string; onSelect: (id: string) => void };
   /** Right side of the top bar (e.g. the wallet button). */
@@ -26,7 +24,7 @@ export type ShellProps = {
  * names are `qv-` prefixed on purpose: the legacy stylesheets still loaded for
  * /invite define unscoped rules for names like `.footer` and `.testnet-banner`.
  */
-export function AppShell({ active, crumb, sections, actions, children }: ShellProps) {
+export function AppShell({ active, sections, actions, children }: ShellProps) {
   return (
     <div className="qv-app">
       <aside className="qv-side">
@@ -70,16 +68,11 @@ export function AppShell({ active, crumb, sections, actions, children }: ShellPr
       </aside>
 
       <div className="qv-dash-main">
-        <header className="qv-topbar">
-          <p className="qv-crumb">{crumb}</p>
-          <div className="qv-topbar-actions">
-            <span className="qv-net">
-              <span aria-hidden="true" />
-              Stellar testnet
-            </span>
-            {actions}
-          </div>
-        </header>
+        {actions ? (
+          <header className="qv-topbar">
+            <div className="qv-topbar-actions">{actions}</div>
+          </header>
+        ) : null}
         <main className="qv-dash-content">
           <div className="qv-stack">{children}</div>
         </main>

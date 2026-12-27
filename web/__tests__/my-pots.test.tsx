@@ -48,9 +48,9 @@ describe("/app My pots", () => {
     readTokenBalanceMock.mockResolvedValue(BigInt(0));
   });
 
-  it("shows one sentence and one Create a pot button when the list is empty", async () => {
+  it("shows a short empty message and one Create a pot button when the list is empty", async () => {
     render(<MyPotsPage />);
-    expect(await screen.findByText(/no pots are stored in this browser yet/i)).toBeTruthy();
+    expect(await screen.findByText(/^no pots yet\.$/i)).toBeTruthy();
     const create = screen.getByRole("link", { name: "Create a pot" });
     expect(create.getAttribute("href")).toBe("/app/new");
     expect(screen.queryByTestId(`pot-${POT_A}`)).toBeNull();
