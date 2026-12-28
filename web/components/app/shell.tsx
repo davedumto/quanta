@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -29,6 +30,7 @@ export function AppShell({ active, sections, actions, children }: ShellProps) {
     <div className="qv-app">
       <aside className="qv-side">
         <Link className="qv-brand-name" href="/">
+          <Image src="/quanta.svg" alt="" width={28} height={28} className="qv-brand-logo" priority />
           Quanta<span>Vault</span>
         </Link>
 

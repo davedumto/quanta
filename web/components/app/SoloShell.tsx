@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -14,6 +15,7 @@ export function SoloShell({ children, actions, wide = false }: { children: React
       <div className="qv-dash-main">
         <header className="qv-topbar">
           <Link className="qv-brand-name qv-solo-brand" href="/">
+            <Image src="/quanta.svg" alt="" width={24} height={24} className="qv-brand-logo" priority />
             Quanta<span>Vault</span>
           </Link>
           <div className="qv-topbar-actions">
