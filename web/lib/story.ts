@@ -36,11 +36,13 @@ export type StoryData = {
 export type SessionData = {
   contract_id?: string;
   network_passphrase?: string;
+  guardian_ml_slot_id?: number;
   keys?: {
     ops?: string;
     owner?: string;
     guardian?: string;
     ops_ed_seed_hex?: string;
+    guardian_ml_dsa65_seed_hex?: string;
   };
   rpc_url?: string;
   play_pot?: boolean;
