@@ -147,14 +147,14 @@ export async function liveSwapAndCancel(params: {
     const owner = Keypair.fromSecret(params.ownerSecret);
     const guardian = Keypair.fromSecret(params.guardianSecret);
 
-    // Step A: initiate_rotation — owner proposes a new guardian key (a fresh throwaway).
-    const newGuardian = Keypair.random();
+    // Step A: initiate_rotation — owner proposes rotating to slot 1 (the guardian's registered slot).
+    // The contract takes a u32 slot id, not an address.
     const ownerAccount = await getAccount(server, owner.publicKey());
     const initTx = new TransactionBuilder(ownerAccount, { fee: FEE, networkPassphrase: PASSPHRASE })
       .addOperation(Operation.invokeContractFunction({
         contract: params.contractId,
         function: "initiate_rotation",
-        args: [new Address(newGuardian.publicKey()).toScVal()],
+        args: [nativeToScVal(1, { type: "u32" })],
       }))
       .setTimeout(60)
       .build();

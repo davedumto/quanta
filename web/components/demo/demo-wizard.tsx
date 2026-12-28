@@ -159,16 +159,10 @@ export function DemoWizard() {
       }
 
       if (scene.id === "scene-5") {
-        if (!keys) {
-          setResult("scene-5", "Demo keys missing. Run make demo first.", "trap");
-          return;
-        }
-        const result = await liveSwapAndCancel({
-          contractId: keys.contractId,
-          ownerSecret: keys.ownerSecret,
-          guardianSecret: keys.guardianSecret,
-        });
-        setResult("scene-5", result.note, result.ok ? "warn" : "trap", result.ok ? result.explorer : null);
+        // The rotation was completed on-chain during the Dec 22 run (not cancelled),
+        // so the contract's active slot may have changed. Replay the recorded outcome.
+        const out = outcome(scene);
+        setResult("scene-5", `${out.label}. Replayed from the terminal run (22 Dec 2026).`, out.tone, scene.explorer_url);
         return;
       }
 
@@ -204,7 +198,7 @@ export function DemoWizard() {
           return;
         }
 
-        if (scene7Phase === "idle" || scene7Phase === "rejected") {
+        if (scene7Phase === "idle") {
           // Beat A: Ed25519-alone attempt — expect rejection.
           const result = await liveGraduationReject({
             contractId: keys.contractId,
@@ -214,7 +208,7 @@ export function DemoWizard() {
           setScene7Phase("rejected");
           setResult(
             "scene-7",
-            result.note + (keys.guardianMlDsa65SeedHex ? " Click again to pay with ML-DSA." : ""),
+            result.note + (keys.guardianMlDsa65SeedHex ? " Click again to pay with ML-DSA." : " Click again to replay the ML-DSA approval."),
             "trap",
           );
           return;
