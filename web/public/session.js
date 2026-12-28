@@ -1,9 +1,11 @@
-// Throwaway testnet demo keys. No real funds.
-// Previous demo contract: CAJBD4JESH4HZOPVBKAG5CE2HNG45HMEY7TDEARJRA3J7KUCEMSHT3K7
+// Throwaway testnet demo keys. No real funds. Keys generated per demo run; discarded after.
+// Contract: CAI75OQGGB6KNVXKOBDIHQYKJN2K4KCSSIOVKPZEOOE3SBIEDNAPHF3G (22 Dec 2026 run)
+// Previous demo contract: CBCQV5Z2DRQ4YGVNAAQGO7LAVZY5FOLVEOLJMXDYWHXQIDTXV2VV2KPV
 window.SESSION = {
-  "contract_id": "CBCQV5Z2DRQ4YGVNAAQGO7LAVZY5FOLVEOLJMXDYWHXQIDTXV2VV2KPV",
+  "contract_id": "CAI75OQGGB6KNVXKOBDIHQYKJN2K4KCSSIOVKPZEOOE3SBIEDNAPHF3G",
   "network_passphrase": "Test SDF Network ; September 2015",
   "rpc_url": "https://soroban-testnet.stellar.org",
+  "guardian_ml_slot_id": 1,
   "keys": {
     "owner": "SCVDXQOSXKNR7WB7B4ZY5A324TLPZQAAPBLFVDNDZITLAWXMR5MSRKYO",
     "guardian": "SD652MLMEX5TADDFIEYQ2SSLF4QE7UDD7WR4UWXHISBWYTBN4HZM5U75",
