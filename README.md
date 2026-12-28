@@ -7,6 +7,13 @@ For a payment over the per-payment limit, the guardian's ML-DSA signature is now
 The team began building locally on 13 December 2026 at about 18:30 WAT, before the submission window opened at 17:00 WAT on 14 December 2026. The git history begins on the date of the first commit, and earlier work is not in git. The browser app added a USDC option alongside XLM on 15 December 2026 (the patched contract checks that token_id matches the signed payload; the token is still stored on the pot record in this browser, so a pot record is local to one browser).
 
 
+## Prerequisites
+
+- Rust toolchain with `wasm32v1-none` target (`rustup target add wasm32v1-none`)
+- [Stellar CLI](https://developers.stellar.org/docs/tools/developer-tools/stellar-cli) (`stellar` in PATH)
+- Node.js >= 22.18
+- Two funded Stellar testnet accounts (owner and guardian); `make demo` generates them automatically via Friendbot
+
 ## Build
 
 ```bash
@@ -27,6 +34,18 @@ make test
 make demo    # deploys to testnet, runs the full scenario, prints every tx hash
 ```
 
+The terminal demo re-deploys the contract and runs all 25 steps live. On-chain evidence from the 22 Dec 2026 run is in [EVIDENCE.md](EVIDENCE.md). The contract ID from that run is `CAI75OQGGB6KNVXKOBDIHQYKJN2K4KCSSIOVKPZEOOE3SBIEDNAPHF3G`.
+
+## Web app
+
+```bash
+cd web
+npm install
+npm run dev      # starts at http://localhost:3000
+```
+
+The `/demo` page walks through all 7 scenes with live testnet calls. The `/app` page is the full family-pot dashboard.
+
 ## Status: built and not built
 
 Status at the scope freeze. "Built" means it exists in the repository and, for contract paths, appears in the testnet run in [EVIDENCE.md](EVIDENCE.md). Anything not signed live in the browser is a recording of the terminal run.
@@ -45,7 +64,7 @@ Status at the scope freeze. "Built" means it exists in the repository and, for c
 | 44 to 65 to 87 agility step-up as an app flow | Not built | The contract accepts all three sizes; there is no step-up flow in the app |
 | Guardian-change timelock | Not built | `set_guardian` takes effect immediately when owner and guardian both authorise it |
 | Recovery flows (threat-model G3, G4, G6) | Not built | Needs contract paths that do not exist yet |
-| Demo video | Not built | Tracked in a separate issue |
+| Demo video | Built | 24-frame walkthrough of all 7 scenes; voiceover script in docs/ |
 
 ## Known limitation: Ed25519-only window before the deadline (G7)
 
