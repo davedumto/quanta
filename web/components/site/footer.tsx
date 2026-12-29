@@ -3,6 +3,7 @@
 import {
   motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform,
 } from "motion/react";
+import Link from "next/link";
 import { useRef, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/icon";
 import { EVIDENCE_URL, REPO_URL } from "@/lib/evidence";
@@ -37,6 +38,8 @@ function MarqueeRun() {
 }
 
 /** A link that leans toward the pointer and springs back on leave. */
+const MotionLink = motion.create(Link);
+
 function Magnetic({ href, external, className = "", children }: {
   href: string; external?: boolean; className?: string; children: ReactNode;
 }) {
@@ -56,8 +59,10 @@ function Magnetic({ href, external, className = "", children }: {
   }
   function leave() { x.set(0); y.set(0); }
 
+  // Internal routes use Next's Link (client navigation); external ones stay plain anchors.
+  const Tag = external || href.startsWith("#") ? motion.a : MotionLink;
   return (
-    <motion.a
+    <Tag
       href={href}
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
       onPointerMove={move}
@@ -68,15 +73,16 @@ function Magnetic({ href, external, className = "", children }: {
     >
       {children}
       {external && <span className="sr-only"> (opens in a new tab)</span>}
-    </motion.a>
+    </Tag>
   );
 }
 
 const big: { href: string; label: string; icon: IconName; external?: boolean }[] = [
-  { href: "#vault", label: "Try the vault", icon: "arrow" },
+  { href: "/app", label: "Try the vault", icon: "arrow" },
   { href: REPO_URL, label: "Read the contract", icon: "github", external: true },
 ];
 const small: { href: string; label: string; external?: boolean }[] = [
+  { href: "/demo", label: "Live demo" },
   { href: EVIDENCE_URL, label: "Evidence file", external: true },
   { href: "https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail", label: "Full Orbit", external: true },
 ];
