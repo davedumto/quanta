@@ -29,9 +29,9 @@ export function AppShell({ active, sections, actions, children }: ShellProps) {
   return (
     <div className="qv-app">
       <aside className="qv-side">
-        <Link className="qv-brand-name" href="/">
-          <Image src="/logo-128.png" alt="QuantaVault logo" width={36} height={36} className="qv-brand-logo" priority />
-          Quanta<span>Vault</span>
+        <Link className="qv-brand" href="/">
+          <Image src="/logo-128.png" alt="QuantaVault logo" width={64} height={64} className="qv-brand-logo" priority />
+          <span className="qv-brand-name">Quanta<span>Vault</span></span>
         </Link>
 
         <nav className="qv-nav" aria-label="Pots">

@@ -14,9 +14,9 @@ export function SoloShell({ children, actions, wide = false }: { children: React
     <div className="qv-app qv-solo">
       <div className="qv-dash-main">
         <header className="qv-topbar">
-          <Link className="qv-brand-name qv-solo-brand" href="/">
-            <Image src="/logo-128.png" alt="QuantaVault logo" width={30} height={30} className="qv-brand-logo" priority />
-            Quanta<span>Vault</span>
+          <Link className="qv-solo-brand" href="/">
+            <Image src="/logo-128.png" alt="QuantaVault logo" width={48} height={48} className="qv-brand-logo" priority />
+            <span className="qv-brand-name">Quanta<span>Vault</span></span>
           </Link>
           <div className="qv-topbar-actions">
             {actions}
