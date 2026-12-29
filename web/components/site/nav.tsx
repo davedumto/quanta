@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/icon";
@@ -72,9 +73,7 @@ export function Nav() {
         className={`mx-auto flex h-14 max-w-[1240px] items-center justify-between rounded-2xl border px-3 pl-4 transition-all duration-500 ${
           scrolled || open ? "border-line bg-ink/75 shadow-[0_20px_60px_-30px_rgba(0,0,0,.9)] backdrop-blur-xl" : "border-transparent"}`}>
         <a href="#top" className="flex items-center gap-2.5" aria-label="QuantaVault, back to top">
-          <span className="grid size-8 place-items-center rounded-lg border border-line-2 bg-ink-3 text-pq">
-            <Icon name="logo" className="size-[18px]" />
-          </span>
+          <Image src="/logo-128.png" alt="" width={32} height={32} className="rounded-lg" />
           <span className="text-[15px] font-semibold tracking-tight">Quanta<span className="text-muted">Vault</span></span>
         </a>
 
@@ -88,6 +87,9 @@ export function Nav() {
               </a>
             </li>
           ))}
+          <li>
+            <Link href="/demo" className="relative rounded-lg px-3 py-2 text-sm text-muted transition hover:text-fg">Demo</Link>
+          </li>
         </ul>
 
         <div className="flex items-center gap-2">
@@ -138,6 +140,13 @@ export function Nav() {
                     </motion.div>
                   </li>
                 ))}
+                <li className="overflow-hidden border-b border-line">
+                  <Link href="/demo" onClick={() => setOpen(false)}
+                    className="flex items-baseline justify-between py-4 text-3xl font-medium tracking-tight">
+                    Demo
+                    <span className="mono text-xs text-muted">0{links.length + 1}</span>
+                  </Link>
+                </li>
               </motion.ul>
               <div className="space-y-3">
                 <motion.div
